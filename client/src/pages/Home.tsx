@@ -177,6 +177,8 @@ export default function Home() {
   const [difficultyFilter, setDifficultyFilter] = useState("Tümü");
   const [paletteName, setPaletteName] = useState<keyof typeof palettes>(() => (localStorage.getItem("lgskoc-palette") as keyof typeof palettes) || "Derin Mavi");
   const [countdown, setCountdown] = useState("");
+  const [profileName, setProfileName] = useState(() => localStorage.getItem("oh-profile-name") || "");
+  const [showOnboarding, setShowOnboarding] = useState(() => !localStorage.getItem("oh-profile-name"));
   const recognitionRef = useRef<any>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -382,7 +384,7 @@ export default function Home() {
             <div><span className="metric-label">ÇALIŞMA SERİSİ</span><strong>8 gün</strong></div>
             <span className="streak-up">+2</span>
           </div>
-          <div className="profile-row"><Avatar small /><div className="profile-copy"><strong>Nadi Eren</strong><span>8. sınıf • LGS 2027</span><select className="palette-select" aria-label="Tema paleti" value={paletteName} onChange={(event) => setPaletteName(event.target.value as keyof typeof palettes)}>{Object.keys(palettes).map((name) => <option key={name}>{name}</option>)}</select></div><MoreHorizontal size={17} /></div>
+          <div className="profile-row"><Avatar small /><div className="profile-copy"><strong>{profileName || "Öğrenci"}</strong><span>8. sınıf • LGS 2027</span><select className="palette-select" aria-label="Tema paleti" value={paletteName} onChange={(event) => setPaletteName(event.target.value as keyof typeof palettes)}>{Object.keys(palettes).map((name) => <option key={name}>{name}</option>)}</select></div><MoreHorizontal size={17} /></div>
         </div>
       </aside>
 
@@ -397,7 +399,7 @@ export default function Home() {
 
         <section className="content-wrap">
           <div className="intro-row">
-            <div><div className="section-kicker"><span /> GÜNÜN KOKPİTİ</div><h1>Nadi, bugün <em>ne çalışıyoruz?</em></h1><p>Küçük bir adım, sınav günü büyük fark. Rotanı birlikte kuralım.</p></div>
+            <div><div className="section-kicker"><span /> GÜNÜN KOKPİTİ</div><h1>{profileName ? `${profileName},` : "Bugün"} <em>ne çalışıyoruz?</em></h1><p>Küçük bir adım, sınav günü büyük fark. Rotanı birlikte kuralım.</p></div>
             <button className="focus-button" onClick={() => handleQuickAction("Bugün için 45 dakikalık odaklı bir çalışma planı çıkar.")}><Zap size={16} /> ODAK MODU <ArrowUpRight size={15} /></button>
           </div>
 
@@ -462,6 +464,7 @@ export default function Home() {
         <footer className="footer-note"><span>öğrenci hayatı, yanında. <span className="neon-green">Birlikte daha net.</span></span><span>NEH <span className="footer-separator">/</span> 8. sınıf LGS çalışma alanı</span></footer>
       </main>
       {activeNav === "Çalışma araçları" && <StudyTools onClose={() => setActiveNav("Koç ekranı")} />}
+      {showOnboarding && <div className="onboarding-overlay" role="dialog" aria-modal="true" aria-labelledby="onboarding-title"><form className="onboarding-card" onSubmit={(event) => { event.preventDefault(); const form = new FormData(event.currentTarget); const name = String(form.get("name") || "").trim(); if (!name) return; localStorage.setItem("oh-profile-name", name); localStorage.setItem("oh-profile-grade", String(form.get("grade") || "8. sınıf")); localStorage.setItem("oh-profile-goal", String(form.get("goal") || "LGS")); setProfileName(name); setShowOnboarding(false); toast.success(`Hoş geldin ${name}! Koçun artık sana isminle seslenecek.`); }}><div className="onboarding-kicker">ÖĞRENCİ HAYATI / NEH</div><h2 id="onboarding-title">Koçunu sana göre hazırlayalım</h2><p>Adını yaz; bundan sonra koçun sana “Nadi” diye değil, kendi adınla seslensin.</p><label>Adın<input name="name" autoFocus defaultValue={profileName} placeholder="Örn. Eren" maxLength={40} required /></label><label>Sınıfın<select name="grade" defaultValue="8. sınıf"><option>8. sınıf</option></select></label><label>Hedefin<select name="goal" defaultValue="LGS"><option>LGS</option><option>Netlerini artırmak</option><option>Düzenli çalışmak</option></select></label><button className="onboarding-submit" type="submit">Koçumu başlat</button><small>Bilgilerin bu cihazda saklanır; istediğinde tarayıcı verilerini sıfırlayabilirsin.</small></form></div>}
     </div>
   );
 }
