@@ -28,6 +28,12 @@ function containsOffensiveLanguage(value: string) {
 
 function localCoachReply(message: string) {
   const text = message.toLocaleLowerCase("tr-TR");
+  const replyVariants = [
+    "Bunu birlikte küçük bir adıma bölelim. Önce hedefini tek cümleyle yaz, ardından LGS seviyesinde hemen uygulayabileceğin bir mini görev vereceğim. 💪",
+    "Güzel bir başlangıç noktası yakaladık. Şimdi 10 dakikalık bir tur yapalım: kısa kural, tek örnek ve hemen ardından kontrol sorusu. Hazır mısın? ✨",
+    "Takıldığın yer normal; şimdi düşünme yolunu görünür hâle getirelim. Bildiğin kısmı yaz, ben eksik halkayı işaretleyip yeni bir deneme önereceğim. 🧠",
+    "Bugün hız değil, netlik kazanacağız. Konuyu bir cümlede özetle ve en çok karıştırdığın kelimeyi söyle; koç rotanı ona göre ayarlasın. 🌱",
+  ];
   const selected = message.match(/Öğrencinin seçimi:\s*([ABCD])/i)?.[1]?.toUpperCase();
   if (selected) {
     if (selected === "A") return "**Değerlendirme: Doğru** ✅\n\n**Senin seçimin:** A — Üsler toplanır.\n\n**Mantık:** Aynı tabanlı üslü ifadeler çarpılırken taban korunur, üsler toplanır: aᵐ · aⁿ = aᵐ⁺ⁿ.\n\n**Diğerleri:** B tabanları toplar, C bölme kuralıdır, D ise bu işlem için geçerli değildir.\n\n**Kesinlik:** Kesin — soru ve seçenekler yeterli, kural doğrudan uygulanıyor.";
@@ -44,7 +50,8 @@ function localCoachReply(message: string) {
   if (text.includes("din") || text.includes("zekât") || text.includes("kader")) return "Din Kültürü sorularında kavramın tanımını ve günlük hayattaki örneğini eşleştir. Zekât zorunlu ibadet, sadaka ise gönüllü yardımdır.";
   if (text.includes("süre") || text.includes("yetiş")) return "Süre için iki tur tekniğini kullan: ilk turda emin olduklarını çöz, ikinci turda işaretlediklerine dön. Bir soruda 2,5 dakikadan fazla kalma.";
   if (text.includes("motivasyon") || text.includes("çalışam")) return "Motivasyonu bekleme; 10 dakikalık başlama kuralını uygula. Masaya otur, tek konu seç ve ilk soruyu çöz. Devamı çoğu zaman kendiliğinden gelir.";
-  return "Bunu birlikte sadeleştirebiliriz. Önce hedefi tek cümlede netleştirelim, sonra sana LGS seviyesinde küçük ve uygulanabilir bir adım vereyim. Hazırsan başlayalım! 💪";
+  const signature = [...message].reduce((total, character) => total + character.charCodeAt(0), 0);
+  return replyVariants[signature % replyVariants.length];
 }
 
 async function callManusApi(path: string, init: RequestInit) {

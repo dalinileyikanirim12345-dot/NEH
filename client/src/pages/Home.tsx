@@ -107,7 +107,14 @@ const fallbackReply = (input: string, mode: Mode) => {
   if (normalized.includes("yanlış")) return "Yanlış analizi için her soruyu üç etiketten biriyle işaretle: bilgi eksiği, dikkat hatası, süre. Önce en çok tekrar eden etikete odaklanalım.";
   if (normalized.includes("üslü") || normalized.includes("üs")) return "Üslü ifadelerin kısa özeti: taban aynıysa çarpmada üsler toplanır, bölmede çıkarılır; üssün üssünde üsler çarpılır. Şimdi bir örneği beraber çözelim mi? ✨";
   if (mode === "image") return "Çalışma kartını hazırladım! 🧩 Bunu 60 saniye incele, sonra karttaki düğümleri kendi cümlenle anlat.";
-  return "Bunu birlikte sadeleştirebiliriz. Önce hedefi tek cümlede netleştirelim, sonra sana LGS seviyesinde küçük bir adım vereyim. Hazırsan başlayalım! 💪";
+  const variants = [
+    "Bunu birlikte sadeleştirebiliriz. Önce hedefi tek cümlede netleştirelim, sonra sana LGS seviyesinde küçük bir adım vereyim. Hazırsan başlayalım! 💪",
+    "Takıldığın noktayı görünür yapalım: bildiğin kısmı yaz, ben eksik adımı bulup kısa bir deneme önereyim. 🧠",
+    "Bugün tek bir küçük kazanım seçelim. 10 dakika konu özeti, ardından bir örnek ve hemen kontrol sorusu. ✨",
+    "Hızlanmadan önce netleşelim. Konuyu kendi cümlenle anlat; koçun en çok karışan yeri ayıklayıp rotayı yenileyecek. 🌱",
+  ];
+  const signature = [...input].reduce((total, character) => total + character.charCodeAt(0), 0);
+  return variants[signature % variants.length];
 };
 
 function getTime() {
