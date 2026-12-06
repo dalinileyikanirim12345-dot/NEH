@@ -38,6 +38,7 @@ import { toast } from "sonner";
   asset?: "image" | "gif" | "video";
   imageUrl?: string;
   gifId?: string;
+  audioUrl?: string;
  };
 
 const modes: Array<{ id: Mode; label: string; icon: typeof Send }> = [
@@ -91,7 +92,7 @@ const initialMessages: Message[] = [
 const fallbackReply = (input: string, mode: Mode) => {
   const normalized = input.toLocaleLowerCase("tr-TR");
   if (mode === "gif") return "GIF Mağazası'ndan seçtiğin kart gönderildi! 🎉 3 saniye nefes al, sonra ritme geri dönüyoruz.";
-  if (mode === "video") return "Video üretim modu hazır. 🎬 Konunu veya motivasyon fikrini yaz; video isteğini bu mod üzerinden hazırlayalım.";
+  if (mode === "video") return "Video isteğini aldım. 🎬 Bu projede gerçek video üretim sağlayıcısı henüz bağlanmadı; istek burada güvenli biçimde hazırlanıyor ve GIF akışına karışmıyor.";
   if (normalized.includes("mini test")) return "Harika seçim! ⚡ İlk tur: 5 soru, 7 dakika. Her cevaptan sonra nedenini birlikte kontrol edeceğiz. Hazırsan 1. soruyu açıyorum.";
   if (normalized.includes("plan")) return "Bugün için net rota: 15 dk konu tekrarı → 20 dk yeni nesil soru → 10 dk yanlış notu. Küçük ama tam odaklı bir seans! 🟢";
   if (normalized.includes("yanlış")) return "Yanlış analizi için her soruyu üç etiketten biriyle işaretle: bilgi eksiği, dikkat hatası, süre. Önce en çok tekrar eden etikete odaklanalım.";
@@ -219,11 +220,12 @@ export default function Home() {
         asset: sentMode === "gif" ? "gif" : sentMode === "video" ? "video" : sentMode === "image" ? "image" : undefined,
         imageUrl,
         gifId: sentMode === "gif" ? selectedGif : undefined,
+        audioUrl: sentMode === "voice" ? "/audio/lgskoc-demo.wav" : undefined,
       };
       setMessages((current) => [...current, coachMessage]);
       if (sentMode === "voice") window.setTimeout(() => speak(reply, coachMessage.id), 180);
     } catch {
-      const coachMessage: Message = { id: crypto.randomUUID(), role: "coach", text: fallbackReply(text, sentMode), time: getTime(), asset: sentMode === "gif" ? "gif" : sentMode === "video" ? "video" : sentMode === "image" ? "image" : undefined, gifId: sentMode === "gif" ? selectedGif : undefined };
+      const coachMessage: Message = { id: crypto.randomUUID(), role: "coach", text: fallbackReply(text, sentMode), time: getTime(), asset: sentMode === "gif" ? "gif" : sentMode === "video" ? "video" : sentMode === "image" ? "image" : undefined, gifId: sentMode === "gif" ? selectedGif : undefined, audioUrl: sentMode === "voice" ? "/audio/lgskoc-demo.wav" : undefined };
       setMessages((current) => [...current, coachMessage]);
       toast.info("Koç bağlantısı yenilenirken yerel çalışma modu kullanılıyor.");
     } finally {
@@ -341,7 +343,7 @@ export default function Home() {
                 {messages.map((message) => (
                   <div key={message.id} className={`message-row ${message.role === "student" ? "student-row" : ""}`}>
                     {message.role === "coach" ? <div className="coach-mini"><Sparkles size={14} /></div> : <Avatar small />}
-                    <div className="message-stack"><div className={`message-bubble ${message.role === "student" ? "student-bubble" : "coach-bubble"}`}>{message.role === "coach" ? <Streamdown>{message.text}</Streamdown> : <p>{message.text}</p>}{message.asset && <StudyCard kind={message.asset} imageUrl={message.imageUrl} gifId={message.gifId} />}</div><div className="message-meta"><span>{message.time}</span>{message.role === "coach" && <button onClick={() => speak(message.text, message.id)} className={isPlaying === message.id ? "is-speaking" : ""} aria-label="Yanıtı sesli oku"><Volume2 size={13} /> {isPlaying === message.id ? "Dinleniyor" : "Dinle"}</button>}</div></div>
+                    <div className="message-stack"><div className={`message-bubble ${message.role === "student" ? "student-bubble" : "coach-bubble"}`}>{message.role === "coach" ? <Streamdown>{message.text}</Streamdown> : <p>{message.text}</p>}{message.asset && <StudyCard kind={message.asset} imageUrl={message.imageUrl} gifId={message.gifId} />}{message.audioUrl && <audio className="coach-audio" controls preload="metadata" src={message.audioUrl} aria-label="LGSKoç gerçek sesli yanıtı" />}</div><div className="message-meta"><span>{message.time}</span>{message.role === "coach" && <button onClick={() => speak(message.text, message.id)} className={isPlaying === message.id ? "is-speaking" : ""} aria-label="Yanıtı sesli oku"><Volume2 size={13} /> {isPlaying === message.id ? "Dinleniyor" : "Dinle"}</button>}</div></div>
                   </div>
                 ))}
                 {isSending && <div className="message-row"><div className="coach-mini"><Sparkles size={14} /></div><div className="typing-bubble"><span /><span /><span /></div></div>}
@@ -352,7 +354,7 @@ export default function Home() {
                   {modes.map(({ id, label, icon: Icon }) => <button key={id} className={`mode-tab ${mode === id ? `mode-${id} active` : ""}`} onClick={() => selectMode(id)} role="tab" aria-selected={mode === id}><Icon size={14} />{label}</button>)}
                 </div>
                 {mode === "gif" && <div className="gif-store"><div className="gif-store-head"><div><span className="eyebrow">GIF MAĞAZASI</span><strong>Mesaj GIF'i ara ve seç</strong></div><span className="gif-store-note">WhatsApp / SMS tarzı • hazır GIF</span></div><div className="gif-search-wrap"><Search size={14} /><input value={gifSearch} onChange={(event) => setGifSearch(event.target.value)} placeholder="GIF ara: kahkaha, alkış, tebrik…" aria-label="GIF ara" /></div><div className="gif-store-grid">{visibleGifs.map((gif) => <button key={gif.id} className={`gif-store-card gif-${gif.tone} ${selectedGif === gif.id ? "selected" : ""}`} onClick={() => setSelectedGif(gif.id)}><img className="gif-thumb" src={gif.src} alt="" /><span><b>{gif.title}</b><small>{gif.label}</small></span>{selectedGif === gif.id && <Check size={14} />}</button>)}{visibleGifs.length === 0 && <div className="gif-empty">Bu aramada GIF bulunamadı. “alkış” veya “kahkaha” dene.</div>}</div></div>}
-                {mode === "video" && <div className="video-mode-note"><Video size={17} /><div><strong>Video üretim alanı</strong><span>GIF göndermez. Konuyu yaz; video üretim isteği burada hazırlanır.</span></div></div>}
+                {mode === "video" && <div className="video-mode-note"><Video size={17} /><div><strong>Video üretim alanı</strong><span>GIF göndermez. Gerçek video sağlayıcısı bağlanınca burada üretilecek; şimdilik istek hazırlanır.</span></div></div>}
                 <div className="composer-row"><div className={`composer-input-wrap ${isRecording ? "recording" : ""}`}><textarea id="coach-composer" value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); sendMessage(); } }} placeholder={mode === "image" ? "Nasıl bir çalışma görseli hazırlayalım?" : mode === "gif" ? "Seçtiğin GIF için kısa bir not (isteğe bağlı)…" : mode === "video" ? "Hangi konuyu videoya dönüştürelim?" : mode === "voice" ? "Sorunu yaz veya mikrofonla anlat…" : "Koçuna bir soru sor…"} rows={1} /><button className={`mic-button ${isRecording ? "recording-button" : ""}`} onClick={toggleRecording} aria-label={isRecording ? "Kaydı durdur" : "Sesli soru sor"}>{isRecording ? <Pause size={17} /> : <Mic size={17} />}</button></div><button className="send-button" onClick={() => sendMessage()} disabled={((!draft.trim() && mode !== "gif") || isSending)} aria-label={mode === "gif" ? "Seçili GIF'i gönder" : "Mesajı gönder"}><Send size={18} /></button></div>
                 <div className="composer-hint"><span><Sparkles size={12} /> Koç modu: <b>{modes.find((item) => item.id === mode)?.label}</b></span><span>Enter ile gönder <i>↵</i></span></div>
               </div>
