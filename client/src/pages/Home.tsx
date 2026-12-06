@@ -32,6 +32,8 @@ import { toast } from "sonner";
 import { questionBank, type Question } from "../data/questionBank";
 import { containsOffensiveLanguage, moderationWarning } from "../lib/contentFilter";
 import StudyTools from "../components/StudyTools";
+import MegaLearningHub from "../components/MegaLearningHub";
+import PageAI from "../components/PageAI";
 
  type Mode = "text" | "voice" | "image" | "gif" | "video" | "solve";
  type Message = {
@@ -179,6 +181,8 @@ export default function Home() {
   const [countdown, setCountdown] = useState("");
   const [profileName, setProfileName] = useState(() => localStorage.getItem("oh-profile-name") || "");
   const [showOnboarding, setShowOnboarding] = useState(() => !localStorage.getItem("oh-profile-name"));
+  const [showMega, setShowMega] = useState(false);
+  const [showPageAI, setShowPageAI] = useState(false);
   const recognitionRef = useRef<any>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -368,8 +372,9 @@ export default function Home() {
               { label: "Hedefim", icon: Target },
               { label: "Deneme analizleri", icon: BarChart3 },
               { label: "Çalışma araçları", icon: Clock3 },
-          ].map(({ label, icon: Icon }) => (
-            <button key={label} className={`nav-item ${activeNav === label ? "active" : ""}`} onClick={() => { setActiveNav(label); setIsSidebarOpen(false); }}>
+              { label: "Mega Akademi", icon: Sparkles },
+            ].map(({ label, icon: Icon }) => (
+            <button key={label} className={`nav-item ${activeNav === label ? "active" : ""}`} onClick={() => { if (label === "Mega Akademi") setShowMega(true); setActiveNav(label); setIsSidebarOpen(false); }}>
               <Icon size={17} /><span>{label}</span>{activeNav === label && <ChevronRight size={14} className="nav-arrow" />}
             </button>
           ))}
@@ -394,7 +399,7 @@ export default function Home() {
         <header className="topbar">
           <button className="mobile-menu" onClick={() => setIsSidebarOpen(true)} aria-label="Menüyü aç"><Menu size={20} /></button>
           <div className="crumbs"><span>KOÇ EKRANI</span><ChevronRight size={14} /><strong>BUGÜN</strong></div>
-          <div className="topbar-actions"><span className="exam-countdown">LGS’YE <b>{countdown}</b></span><span className="today-date">06 ARALIK 2026</span><button className="icon-button" aria-label="Bildirimler" onClick={() => toast.info("Bugün 2 yeni çalışma önerin var.")}><Bell size={17} /><i className="notification-dot" /></button><Avatar /></div>
+          <div className="topbar-actions"><span className="exam-countdown">LGS’YE <b>{countdown}</b></span><span className="today-date">06 ARALIK 2026</span><button className="icon-button" aria-label="Sayfa AI yardımcısı" onClick={() => setShowPageAI((value) => !value)}><Sparkles size={17} /><i className="notification-dot" /></button><button className="icon-button" aria-label="Bildirimler" onClick={() => toast.info("Bugün 2 yeni çalışma önerin var.")}><Bell size={17} /><i className="notification-dot" /></button><Avatar /></div>
         </header>
 
         <section className="content-wrap">
@@ -464,6 +469,8 @@ export default function Home() {
         <footer className="footer-note"><span>öğrenci hayatı, yanında. <span className="neon-green">Birlikte daha net.</span></span><span>NEH <span className="footer-separator">/</span> 8. sınıf LGS çalışma alanı</span></footer>
       </main>
       {activeNav === "Çalışma araçları" && <StudyTools onClose={() => setActiveNav("Koç ekranı")} />}
+      {showMega && <MegaLearningHub onClose={() => { setShowMega(false); setActiveNav("Koç ekranı"); }} />}
+      {showPageAI && <PageAI page={activeNav} onClose={() => setShowPageAI(false)} />}
       {showOnboarding && <div className="onboarding-overlay" role="dialog" aria-modal="true" aria-labelledby="onboarding-title"><form className="onboarding-card" onSubmit={(event) => { event.preventDefault(); const form = new FormData(event.currentTarget); const name = String(form.get("name") || "").trim(); if (!name) return; localStorage.setItem("oh-profile-name", name); localStorage.setItem("oh-profile-grade", String(form.get("grade") || "8. sınıf")); localStorage.setItem("oh-profile-goal", String(form.get("goal") || "LGS")); setProfileName(name); setShowOnboarding(false); toast.success(`Hoş geldin ${name}! Koçun artık sana isminle seslenecek.`); }}><div className="onboarding-kicker">ÖĞRENCİ HAYATI / NEH</div><h2 id="onboarding-title">Koçunu sana göre hazırlayalım</h2><p>Adını yaz; bundan sonra koçun sana “Nadi” diye değil, kendi adınla seslensin.</p><label>Adın<input name="name" autoFocus defaultValue={profileName} placeholder="Örn. Eren" maxLength={40} required /></label><label>Sınıfın<select name="grade" defaultValue="8. sınıf"><option>8. sınıf</option></select></label><label>Hedefin<select name="goal" defaultValue="LGS"><option>LGS</option><option>Netlerini artırmak</option><option>Düzenli çalışmak</option></select></label><button className="onboarding-submit" type="submit">Koçumu başlat</button><small>Bilgilerin bu cihazda saklanır; istediğinde tarayıcı verilerini sıfırlayabilirsin.</small></form></div>}
     </div>
   );
