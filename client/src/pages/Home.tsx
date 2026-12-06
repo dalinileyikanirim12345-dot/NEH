@@ -16,9 +16,11 @@ import {
   Pause,
   Play,
   Plus,
+  Search,
   Send,
   Sparkles,
   Target,
+  Video,
   Volume2,
   X,
   Zap,
@@ -27,21 +29,34 @@ import { Streamdown } from "streamdown";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
- type Mode = "text" | "voice" | "image" | "gif";
+ type Mode = "text" | "voice" | "image" | "gif" | "video";
  type Message = {
   id: string;
   role: "coach" | "student";
   text: string;
   time: string;
-  asset?: "image" | "gif";
+  asset?: "image" | "gif" | "video";
   imageUrl?: string;
+  gifId?: string;
  };
 
 const modes: Array<{ id: Mode; label: string; icon: typeof Send }> = [
   { id: "text", label: "Yazılı", icon: Send },
   { id: "voice", label: "Sesli", icon: Mic },
   { id: "image", label: "Görsel", icon: ImageIcon },
-  { id: "gif", label: "GIF", icon: Play },
+  { id: "gif", label: "GIF Mağazası", icon: Play },
+  { id: "video", label: "Video üret", icon: Video },
+];
+
+const gifCatalog = [
+  { id: "laugh", title: "Kahkaha", label: "HAHA TAM BENLİK", tone: "yellow", tags: "kahkaha gülmek komik" },
+  { id: "clap", title: "Alkış", label: "İŞTE BU", tone: "blue", tags: "alkış aferin bravo" },
+  { id: "win", title: "Tebrikler", label: "BİR SORU DAHA", tone: "green", tags: "tebrik başarı kutlama" },
+  { id: "break", title: "Mola", label: "NEFES AL", tone: "blue", tags: "mola dinlen nefes" },
+  { id: "thinking", title: "Düşünüyorum", label: "BİR SANİYE", tone: "red", tags: "düşünmek bekle hmm" },
+  { id: "fire", title: "Alev", label: "ÇOK İYİ GİDİYOR", tone: "red", tags: "alev harika gaz motivasyon" },
+  { id: "hello", title: "Selam", label: "SELAMM", tone: "green", tags: "selam merhaba hello" },
+  { id: "streak", title: "Seri", label: "8 GÜN TAMAM", tone: "yellow", tags: "seri devam et gün" },
 ];
 
 const quickActions = [
@@ -75,7 +90,8 @@ const initialMessages: Message[] = [
 
 const fallbackReply = (input: string, mode: Mode) => {
   const normalized = input.toLocaleLowerCase("tr-TR");
-  if (mode === "gif") return "Mola kartın hazır! 🎉 3 saniye nefes al, sonra ritme geri dönüyoruz.";
+  if (mode === "gif") return "GIF Mağazası'ndan seçtiğin kart gönderildi! 🎉 3 saniye nefes al, sonra ritme geri dönüyoruz.";
+  if (mode === "video") return "Video üretim modu hazır. 🎬 Konunu veya motivasyon fikrini yaz; video isteğini bu mod üzerinden hazırlayalım.";
   if (normalized.includes("mini test")) return "Harika seçim! ⚡ İlk tur: 5 soru, 7 dakika. Her cevaptan sonra nedenini birlikte kontrol edeceğiz. Hazırsan 1. soruyu açıyorum.";
   if (normalized.includes("plan")) return "Bugün için net rota: 15 dk konu tekrarı → 20 dk yeni nesil soru → 10 dk yanlış notu. Küçük ama tam odaklı bir seans! 🟢";
   if (normalized.includes("yanlış")) return "Yanlış analizi için her soruyu üç etiketten biriyle işaretle: bilgi eksiği, dikkat hatası, süre. Önce en çok tekrar eden etikete odaklanalım.";
@@ -88,21 +104,26 @@ function getTime() {
   return new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit" }).format(new Date());
 }
 
-function StudyCard({ kind, imageUrl }: { kind: "image" | "gif"; imageUrl?: string }) {
+function StudyCard({ kind, imageUrl, gifId }: { kind: "image" | "gif" | "video"; imageUrl?: string; gifId?: string }) {
   if (kind === "gif") {
+    const gif = gifCatalog.find((item) => item.id === gifId) ?? gifCatalog[0];
     return (
-      <div className="gif-card" aria-label="3 saniyelik motivasyon GIF kartı">
+      <div className={`gif-card gif-${gif.tone}`} aria-label={`${gif.title} GIF kartı, GIF Mağazası'ndan seçildi`}>
         <div className="gif-grid" />
         <div className="gif-orbit gif-orbit-one" />
         <div className="gif-orbit gif-orbit-two" />
         <div className="gif-copy">
-          <span className="eyebrow">3 SN GIF</span>
-          <strong>NEFES AL.<br />DEVAM ET.</strong>
-          <span className="gif-status"><span /> yeni enerji yüklendi</span>
+          <span className="eyebrow">GIF MAĞAZASI / {gif.title.toUpperCase()}</span>
+          <strong>{gif.label.split(" ").slice(0, 2).join(" ")}<br />{gif.label.split(" ").slice(2).join(" ") || "DEVAM ET"}</strong>
+          <span className="gif-status"><span /> hazır GIF gönderildi</span>
         </div>
         <div className="gif-burst">✦</div>
       </div>
     );
+  }
+
+  if (kind === "video") {
+    return <div className="video-card"><div className="video-card-icon"><Video size={20} /></div><div><span className="eyebrow">VIDEO ÜRETİMİ</span><strong>Üretim isteği hazır</strong><p>Bu içerik GIF Mağazası'ndan değil, video modundan oluşturulacak.</p></div></div>;
   }
 
   if (imageUrl) {
@@ -138,6 +159,8 @@ export default function Home() {
   const [isRecording, setIsRecording] = useState(false);
   const [isPlaying, setIsPlaying] = useState<string | null>(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [selectedGif, setSelectedGif] = useState(gifCatalog[0].id);
+  const [gifSearch, setGifSearch] = useState("");
   const recognitionRef = useRef<any>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -161,7 +184,11 @@ export default function Home() {
   };
 
   const sendMessage = async (providedText?: string) => {
-    const text = (providedText ?? draft).trim();
+    if (mode === "gif" && !selectedGif) {
+      toast.info("Önce GIF Mağazası'ndan bir kart seç.");
+      return;
+    }
+    const text = (providedText ?? (mode === "gif" ? `GIF gönder: ${gifCatalog.find((item) => item.id === selectedGif)?.title ?? "motivasyon"}` : draft)).trim();
     if (!text || isSending) return;
     const sentMode = mode;
     const studentMessage: Message = { id: crypto.randomUUID(), role: "student", text, time: getTime() };
@@ -182,7 +209,7 @@ export default function Home() {
           const imageData = await imageResponse.json();
           imageUrl = imageData.url || undefined;
         }
-      } else if (sentMode !== "gif") {
+      } else if (sentMode !== "gif" && sentMode !== "video") {
         const chatResponse = await fetch("/api/coach/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -201,13 +228,14 @@ export default function Home() {
         role: "coach",
         text: imageUrl ? "İstediğin görsel çalışma kartı hazır! 🧩" : reply,
         time: getTime(),
-        asset: sentMode === "gif" ? "gif" : sentMode === "image" ? "image" : undefined,
+        asset: sentMode === "gif" ? "gif" : sentMode === "video" ? "video" : sentMode === "image" ? "image" : undefined,
         imageUrl,
+        gifId: sentMode === "gif" ? selectedGif : undefined,
       };
       setMessages((current) => [...current, coachMessage]);
       if (sentMode === "voice") window.setTimeout(() => speak(reply, coachMessage.id), 180);
     } catch {
-      const coachMessage: Message = { id: crypto.randomUUID(), role: "coach", text: fallbackReply(text, sentMode), time: getTime(), asset: sentMode === "gif" ? "gif" : sentMode === "image" ? "image" : undefined };
+      const coachMessage: Message = { id: crypto.randomUUID(), role: "coach", text: fallbackReply(text, sentMode), time: getTime(), asset: sentMode === "gif" ? "gif" : sentMode === "video" ? "video" : sentMode === "image" ? "image" : undefined, gifId: sentMode === "gif" ? selectedGif : undefined };
       setMessages((current) => [...current, coachMessage]);
       toast.info("Koç bağlantısı yenilenirken yerel çalışma modu kullanılıyor.");
     } finally {
@@ -247,7 +275,7 @@ export default function Home() {
 
   const selectMode = (nextMode: Mode) => {
     setMode(nextMode);
-    const labels: Record<Mode, string> = { text: "Yazılı koç modu açıldı.", voice: "Sesli koç modu açıldı.", image: "Görsel üretim modu açıldı.", gif: "3 saniyelik GIF modu açıldı." };
+    const labels: Record<Mode, string> = { text: "Yazılı koç modu açıldı.", voice: "Sesli koç modu açıldı.", image: "Görsel üretim modu açıldı.", gif: "GIF Mağazası açıldı; hazır bir GIF seç.", video: "Video üretim modu açıldı." };
     toast.success(labels[nextMode]);
   };
 
@@ -256,6 +284,8 @@ export default function Home() {
     setDraft(prompt);
     window.setTimeout(() => document.getElementById("coach-composer")?.focus(), 20);
   };
+
+  const visibleGifs = gifCatalog.filter((gif) => `${gif.title} ${gif.label} ${gif.tags}`.toLocaleLowerCase("tr-TR").includes(gifSearch.toLocaleLowerCase("tr-TR")));
 
   return (
     <div className="app-shell">
@@ -323,7 +353,7 @@ export default function Home() {
                 {messages.map((message) => (
                   <div key={message.id} className={`message-row ${message.role === "student" ? "student-row" : ""}`}>
                     {message.role === "coach" ? <div className="coach-mini"><Sparkles size={14} /></div> : <Avatar small />}
-                    <div className="message-stack"><div className={`message-bubble ${message.role === "student" ? "student-bubble" : "coach-bubble"}`}>{message.role === "coach" ? <Streamdown>{message.text}</Streamdown> : <p>{message.text}</p>}{message.asset && <StudyCard kind={message.asset} imageUrl={message.imageUrl} />}</div><div className="message-meta"><span>{message.time}</span>{message.role === "coach" && <button onClick={() => speak(message.text, message.id)} className={isPlaying === message.id ? "is-speaking" : ""} aria-label="Yanıtı sesli oku"><Volume2 size={13} /> {isPlaying === message.id ? "Dinleniyor" : "Dinle"}</button>}</div></div>
+                    <div className="message-stack"><div className={`message-bubble ${message.role === "student" ? "student-bubble" : "coach-bubble"}`}>{message.role === "coach" ? <Streamdown>{message.text}</Streamdown> : <p>{message.text}</p>}{message.asset && <StudyCard kind={message.asset} imageUrl={message.imageUrl} gifId={message.gifId} />}</div><div className="message-meta"><span>{message.time}</span>{message.role === "coach" && <button onClick={() => speak(message.text, message.id)} className={isPlaying === message.id ? "is-speaking" : ""} aria-label="Yanıtı sesli oku"><Volume2 size={13} /> {isPlaying === message.id ? "Dinleniyor" : "Dinle"}</button>}</div></div>
                   </div>
                 ))}
                 {isSending && <div className="message-row"><div className="coach-mini"><Sparkles size={14} /></div><div className="typing-bubble"><span /><span /><span /></div></div>}
@@ -333,7 +363,9 @@ export default function Home() {
                 <div className="mode-tabs" role="tablist" aria-label="Koç modu">
                   {modes.map(({ id, label, icon: Icon }) => <button key={id} className={`mode-tab ${mode === id ? `mode-${id} active` : ""}`} onClick={() => selectMode(id)} role="tab" aria-selected={mode === id}><Icon size={14} />{label}</button>)}
                 </div>
-                <div className="composer-row"><div className={`composer-input-wrap ${isRecording ? "recording" : ""}`}><textarea id="coach-composer" value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); sendMessage(); } }} placeholder={mode === "image" ? "Nasıl bir çalışma görseli hazırlayalım?" : mode === "gif" ? "Hangi an için motivasyon GIF'i?" : mode === "voice" ? "Sorunu yaz veya mikrofonla anlat…" : "Koçuna bir soru sor…"} rows={1} /><button className={`mic-button ${isRecording ? "recording-button" : ""}`} onClick={toggleRecording} aria-label={isRecording ? "Kaydı durdur" : "Sesli soru sor"}>{isRecording ? <Pause size={17} /> : <Mic size={17} />}</button></div><button className="send-button" onClick={() => sendMessage()} disabled={!draft.trim() || isSending} aria-label="Mesajı gönder"><Send size={18} /></button></div>
+                {mode === "gif" && <div className="gif-store"><div className="gif-store-head"><div><span className="eyebrow">GIF MAĞAZASI</span><strong>Mesaj GIF'i ara ve seç</strong></div><span className="gif-store-note">WhatsApp / SMS tarzı • hazır GIF</span></div><div className="gif-search-wrap"><Search size={14} /><input value={gifSearch} onChange={(event) => setGifSearch(event.target.value)} placeholder="GIF ara: kahkaha, alkış, tebrik…" aria-label="GIF ara" /></div><div className="gif-store-grid">{visibleGifs.map((gif) => <button key={gif.id} className={`gif-store-card gif-${gif.tone} ${selectedGif === gif.id ? "selected" : ""}`} onClick={() => setSelectedGif(gif.id)}><span className="store-sticker">✦</span><span><b>{gif.title}</b><small>{gif.label}</small></span>{selectedGif === gif.id && <Check size={14} />}</button>)}{visibleGifs.length === 0 && <div className="gif-empty">Bu aramada GIF bulunamadı. “alkış” veya “kahkaha” dene.</div>}</div></div>}
+                {mode === "video" && <div className="video-mode-note"><Video size={17} /><div><strong>Video üretim alanı</strong><span>GIF göndermez. Konuyu yaz; video üretim isteği burada hazırlanır.</span></div></div>}
+                <div className="composer-row"><div className={`composer-input-wrap ${isRecording ? "recording" : ""}`}><textarea id="coach-composer" value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); sendMessage(); } }} placeholder={mode === "image" ? "Nasıl bir çalışma görseli hazırlayalım?" : mode === "gif" ? "Seçtiğin GIF için kısa bir not (isteğe bağlı)…" : mode === "video" ? "Hangi konuyu videoya dönüştürelim?" : mode === "voice" ? "Sorunu yaz veya mikrofonla anlat…" : "Koçuna bir soru sor…"} rows={1} /><button className={`mic-button ${isRecording ? "recording-button" : ""}`} onClick={toggleRecording} aria-label={isRecording ? "Kaydı durdur" : "Sesli soru sor"}>{isRecording ? <Pause size={17} /> : <Mic size={17} />}</button></div><button className="send-button" onClick={() => sendMessage()} disabled={((!draft.trim() && mode !== "gif") || isSending)} aria-label={mode === "gif" ? "Seçili GIF'i gönder" : "Mesajı gönder"}><Send size={18} /></button></div>
                 <div className="composer-hint"><span><Sparkles size={12} /> Koç modu: <b>{modes.find((item) => item.id === mode)?.label}</b></span><span>Enter ile gönder <i>↵</i></span></div>
               </div>
             </section>

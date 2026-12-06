@@ -6,7 +6,8 @@
 - [x] Öğrencilerin LGS dersleri, konu anlatımı, soru çözümü ve çalışma planı hakkında metin tabanlı yanıt alabileceği yazılı sohbet akışı oluşturulacak.
 - [x] Öğrencinin sesli soru iletebilmesi ve koç yanıtını sesli olarak dinleyebilmesi için mikrofon ve konuşma kontrolleri eklenecek.
 - [x] Konu özeti, kavram haritası veya motivasyon görseli isteme ve görüntüleme için görsel üretim modu eklenecek.
-- [x] Çalışma molaları ve başarı anları için 3 saniyelik kısa motivasyon GIF kartı modu eklenecek.
+- [x] WhatsApp/SMS'te kullanılan hazır GIF mantığında, GIF Mağazası içinde “kahkaha”, “alkış”, “tebrik”, “mola” gibi aramalarla hazır GIF bulunup seçilerek sohbete gönderilecek; GIF modu kendi GIF'ini üretmeyecek.
+- [x] AI'ın kendi videosunu üretmesi gerektiğinde ayrı bir “Video üret” modu seçilecek ve video akışı GIF aramasından ayrı tutulacak.
 - [x] Yanıtların yaş grubuna uygun, sıcak ve anlaşılır emoji kullanımıyla sunulması sağlanacak.
 - [x] Günün mini testi, konu tekrarı, yanlış analizi ve soru çözümü gibi hazır aksiyonlara tek tıkla erişim sağlanacak.
 - [x] Çözülen soru, çalışma süresi, tamamlanan görev ve konu ilerlemesini gösteren günlük ilerleme paneli eklenecek.

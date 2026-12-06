@@ -70,4 +70,4 @@ Wordmark, `LGS` bölümünü kırmızı bir radar çerçevesi içinde; `Koç` b�
 
 ## Servis ve veri notları
 
-İlk sürümde veritabanı altyapısı hazır ve korunur. Sohbet servis uçları kullanıcı kimliğine bağlı kalıcı kayıt eklemeden çalışır; sonraki iterasyonda mesaj geçmişi, hedefler ve konu bazlı ilerleme için Drizzle tabloları eklenebilir. Platform API anahtarı yalnızca sunucuda okunur; tarayıcıya aktarılmaz.
+İlk sürümde veritabanı altyapısı hazır ve korunur. Sohbet servis uçları kullanıcı kimliğine bağlı kalıcı kayıt eklemeden çalışır; sonraki iterasyonda mesaj geçmişi, hedefler ve konu bazlı ilerleme için Drizzle tabloları eklenebilir. Platform API anahtarı yalnızca sunucuda okunur; tarayıcıya aktarılmaz. GIF modu üretim yapmaz; WhatsApp/SMS tarzı hazır GIF kütüphanesinde arama ve seçim sunar. AI üretimi gereken akış ayrı “Video üret” moduna ayrılmıştır.
