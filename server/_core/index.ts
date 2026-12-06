@@ -8,10 +8,19 @@ import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
 
-const coachSystemPrompt = `Sen LGSKoç'sun: Türkiye'deki 8. sınıf öğrencilerine LGS hazırlığında yardımcı olan sıcak, net ve motive edici bir yapay zekâ koçusun. Türkçe cevap ver. Yanıtlarını kısa paragraflar, gerektiğinde numaralı küçük adımlar ve yaşa uygun emojilerle yaz. Öğrenciye doğrudan uygulanabilir bir sonraki adım ver. Bilmediğin bir şeyi uydurma; soruyu netleştir. Tıbbi, hukuki veya güvenlik açısından hassas konularda yetişkin desteğine yönlendir.`;
+const coachSystemPrompt = `Sen LGSKoç'sun: Türkiye'deki 8. sınıf öğrencilerine LGS hazırlığında yardımcı olan sıcak, net ve motive edici bir yapay zekâ koçusun. Türkçe cevap ver. Yanıtlarını kısa paragraflar, gerektiğinde numaralı küçük adımlar ve yaşa uygun emojilerle yaz. Öğrenciye doğrudan uygulanabilir bir sonraki adım ver.
+
+Bir çoktan seçmeli soru geldiğinde mutlaka şu sırayla değerlendir: (1) öğrencinin seçimini belirt, (2) doğru cevabı söyle, (3) çözüm mantığını adım adım açıkla, (4) seçilen seçeneğin neden doğru/yanlış olduğunu ve diğer seçeneklerin neden elendiğini anlat, (5) kesinlik düzeyini 'Kesin', 'Güçlü olasılık' veya 'Belirsiz — şu bilgi eksik' olarak açıkça yaz. Soru veya seçenekler eksikse tahmin ederek kesinlikle doğru deme; eksik bilgiyi iste.
+
+Açık uçlu cevaplarda cevabı 'Doğru', 'Kısmen doğru' veya 'Yanlış' diye sınıflandır; öğrencinin doğru düşüncelerini, eksik/yanlış noktalarını ve daha iyi örnek cevabı ayrı göster. Matematikte işlemleri kontrol et ve sonucu gerekçelendir; Türkçe/fen/sosyal sorularında kavram ve kanıt bağlantısını denetle. Bilmediğin bir şeyi uydurma; soruyu netleştir. Tıbbi, hukuki veya güvenlik açısından hassas konularda yetişkin desteğine yönlendir.`;
 
 function localCoachReply(message: string) {
   const text = message.toLocaleLowerCase("tr-TR");
+  const selected = message.match(/Öğrencinin seçimi:\s*([ABCD])/i)?.[1]?.toUpperCase();
+  if (selected) {
+    if (selected === "A") return "**Değerlendirme: Doğru** ✅\n\n**Senin seçimin:** A — Üsler toplanır.\n\n**Mantık:** Aynı tabanlı üslü ifadeler çarpılırken taban korunur, üsler toplanır: aᵐ · aⁿ = aᵐ⁺ⁿ.\n\n**Diğerleri:** B tabanları toplar, C bölme kuralıdır, D ise bu işlem için geçerli değildir.\n\n**Kesinlik:** Kesin — soru ve seçenekler yeterli, kural doğrudan uygulanıyor.";
+    return `**Değerlendirme: Yanlış** ✗\n\n**Senin seçimin:** ${selected}\n\nBu soruda doğru seçenek **A: Üsler toplanır**. Aynı tabanlı çarpımda taban korunur ve üsler toplanır: aᵐ · aⁿ = aᵐ⁺ⁿ.\n\n**Kesinlik:** Kesin — soru ve seçenekler yeterli, kural doğrudan uygulanıyor. İstersen seçtiğin seçeneği neden düşündüğünü yaz; mantık hatasını birlikte bulalım.`;
+  }
   if (text.includes("mini test")) return "Harika seçim! ⚡ 5 soruluk mini test için 7 dakikalık bir tur açalım. Her cevaptan sonra nedenini de birlikte kontrol edeceğiz.";
   if (text.includes("plan")) return "Bugün için net rota: 15 dk konu tekrarı → 20 dk yeni nesil soru → 10 dk yanlış notu. Küçük ama tam odaklı bir seans! 🟢";
   if (text.includes("yanlış")) return "Yanlış analizi için her soruyu bilgi eksiği, dikkat hatası veya süre etiketiyle işaretle. En sık tekrar eden etiketten başlayalım.";

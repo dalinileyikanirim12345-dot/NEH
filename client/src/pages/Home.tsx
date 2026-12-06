@@ -10,6 +10,7 @@ import {
   Flame,
   Image as ImageIcon,
   LayoutDashboard,
+  ListChecks,
   Menu,
   Mic,
   MoreHorizontal,
@@ -29,7 +30,7 @@ import { Streamdown } from "streamdown";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
- type Mode = "text" | "voice" | "image" | "gif" | "video";
+ type Mode = "text" | "voice" | "image" | "gif" | "video" | "solve";
  type Message = {
   id: string;
   role: "coach" | "student";
@@ -47,6 +48,15 @@ const modes: Array<{ id: Mode; label: string; icon: typeof Send }> = [
   { id: "image", label: "Görsel", icon: ImageIcon },
   { id: "gif", label: "GIF Mağazası", icon: Play },
   { id: "video", label: "Video üret", icon: Video },
+  { id: "solve", label: "Soru çöz", icon: ListChecks },
+];
+
+const demoQuestion = "Aynı tabanlı üslü ifadeler çarpılırken hangi işlem yapılır?";
+const questionOptions = [
+  { id: "A", text: "Üsler toplanır" },
+  { id: "B", text: "Tabanlar toplanır" },
+  { id: "C", text: "Üsler çıkarılır" },
+  { id: "D", text: "Taban ve üsler bölünür" },
 ];
 
 const gifCatalog = [
@@ -93,6 +103,7 @@ const fallbackReply = (input: string, mode: Mode) => {
   const normalized = input.toLocaleLowerCase("tr-TR");
   if (mode === "gif") return "GIF Mağazası'ndan seçtiğin kart gönderildi! 🎉 3 saniye nefes al, sonra ritme geri dönüyoruz.";
   if (mode === "video") return "Video isteğini aldım. 🎬 Bu projede gerçek video üretim sağlayıcısı henüz bağlanmadı; istek burada güvenli biçimde hazırlanıyor ve GIF akışına karışmıyor.";
+  if (mode === "solve") return "Cevabını değerlendirdim. ✅ Doğru cevabı, neden doğru olduğunu ve diğer seçeneklerin neden elendiğini birlikte inceleyelim. Emin olmadığım bir noktayı kesinmiş gibi söylemem; kesinlik düzeyini ayrıca belirtirim.";
   if (normalized.includes("mini test")) return "Harika seçim! ⚡ İlk tur: 5 soru, 7 dakika. Her cevaptan sonra nedenini birlikte kontrol edeceğiz. Hazırsan 1. soruyu açıyorum.";
   if (normalized.includes("plan")) return "Bugün için net rota: 15 dk konu tekrarı → 20 dk yeni nesil soru → 10 dk yanlış notu. Küçük ama tam odaklı bir seans! 🟢";
   if (normalized.includes("yanlış")) return "Yanlış analizi için her soruyu üç etiketten biriyle işaretle: bilgi eksiği, dikkat hatası, süre. Önce en çok tekrar eden etikete odaklanalım.";
@@ -150,6 +161,7 @@ export default function Home() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [selectedGif, setSelectedGif] = useState(gifCatalog[0].id);
   const [gifSearch, setGifSearch] = useState("");
+  const [selectedChoice, setSelectedChoice] = useState<string | null>(null);
   const recognitionRef = useRef<any>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -177,12 +189,16 @@ export default function Home() {
       toast.info("Önce GIF Mağazası'ndan bir kart seç.");
       return;
     }
-    const text = (providedText ?? (mode === "gif" ? `GIF gönder: ${gifCatalog.find((item) => item.id === selectedGif)?.title ?? "motivasyon"}` : draft)).trim();
+    const quizText = mode === "solve"
+      ? `${draft.trim() || demoQuestion}\n\nŞıklar:\n${questionOptions.map((option) => `${option.id}) ${option.text}`).join("\n")}\n\nÖğrencinin seçimi: ${selectedChoice ?? "Henüz seçilmedi"}\nBu çoktan seçmeli soruyu değerlendir: seçimin doğru mu, mantığı doğru mu, eksik/yanlış nokta var mı? Doğru cevabı ve kesinlik düzeyini açıkça yaz.`
+      : "";
+    const text = (providedText ?? (mode === "gif" ? `GIF gönder: ${gifCatalog.find((item) => item.id === selectedGif)?.title ?? "motivasyon"}` : mode === "solve" ? quizText : draft)).trim();
     if (!text || isSending) return;
     const sentMode = mode;
     const studentMessage: Message = { id: crypto.randomUUID(), role: "student", text, time: getTime() };
     setMessages((current) => [...current, studentMessage]);
     setDraft("");
+    if (sentMode === "solve") setSelectedChoice(null);
     setIsSending(true);
 
     try {
@@ -265,7 +281,7 @@ export default function Home() {
 
   const selectMode = (nextMode: Mode) => {
     setMode(nextMode);
-    const labels: Record<Mode, string> = { text: "Yazılı koç modu açıldı.", voice: "Sesli koç modu açıldı.", image: "Görsel üretim modu açıldı.", gif: "GIF Mağazası açıldı; hazır bir GIF seç.", video: "Video üretim modu açıldı." };
+    const labels: Record<Mode, string> = { text: "Yazılı koç modu açıldı.", voice: "Sesli koç modu açıldı.", image: "Görsel üretim modu açıldı.", gif: "GIF Mağazası açıldı; hazır bir GIF seç.", video: "Video üretim modu açıldı.", solve: "Soru çözme modu açıldı; bir şık seç ve nedenini birlikte inceleyelim." };
     toast.success(labels[nextMode]);
   };
 
@@ -353,9 +369,17 @@ export default function Home() {
                 <div className="mode-tabs" role="tablist" aria-label="Koç modu">
                   {modes.map(({ id, label, icon: Icon }) => <button key={id} className={`mode-tab ${mode === id ? `mode-${id} active` : ""}`} onClick={() => selectMode(id)} role="tab" aria-selected={mode === id}><Icon size={14} />{label}</button>)}
                 </div>
+                {mode === "solve" && <div className="solve-box">
+                  <div className="solve-head"><div><span className="eyebrow">ETKİLEŞİMLİ SORU ÇÖZ</span><strong>Şıkkını seç, mantığını birlikte kontrol edelim</strong></div><span className="certainty-note">Kesinlik analizi</span></div>
+                  <div className="solve-question">{draft.trim() || demoQuestion}</div>
+                  <div className="solve-options" role="radiogroup" aria-label="Cevap seçenekleri">
+                    {questionOptions.map((option) => <button key={option.id} className={`solve-option ${selectedChoice === option.id ? "selected" : ""}`} onClick={() => setSelectedChoice(option.id)} role="radio" aria-checked={selectedChoice === option.id}><span className="option-letter">{option.id}</span><span>{option.text}</span>{selectedChoice === option.id && <Check size={15} />}</button>)}
+                  </div>
+                  <p className="solve-hint">Koç; cevabın doğru/yanlış olmasının yanında çözüm mantığını, eksik adımı ve ne kadar emin olunabileceğini açıklayacak.</p>
+                </div>}
                 {mode === "gif" && <div className="gif-store"><div className="gif-store-head"><div><span className="eyebrow">GIF MAĞAZASI</span><strong>Mesaj GIF'i ara ve seç</strong></div><span className="gif-store-note">WhatsApp / SMS tarzı • hazır GIF</span></div><div className="gif-search-wrap"><Search size={14} /><input value={gifSearch} onChange={(event) => setGifSearch(event.target.value)} placeholder="GIF ara: kahkaha, alkış, tebrik…" aria-label="GIF ara" /></div><div className="gif-store-grid">{visibleGifs.map((gif) => <button key={gif.id} className={`gif-store-card gif-${gif.tone} ${selectedGif === gif.id ? "selected" : ""}`} onClick={() => setSelectedGif(gif.id)}><img className="gif-thumb" src={gif.src} alt="" /><span><b>{gif.title}</b><small>{gif.label}</small></span>{selectedGif === gif.id && <Check size={14} />}</button>)}{visibleGifs.length === 0 && <div className="gif-empty">Bu aramada GIF bulunamadı. “alkış” veya “kahkaha” dene.</div>}</div></div>}
                 {mode === "video" && <div className="video-mode-note"><Video size={17} /><div><strong>Video üretim alanı</strong><span>GIF göndermez. Gerçek video sağlayıcısı bağlanınca burada üretilecek; şimdilik istek hazırlanır.</span></div></div>}
-                <div className="composer-row"><div className={`composer-input-wrap ${isRecording ? "recording" : ""}`}><textarea id="coach-composer" value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); sendMessage(); } }} placeholder={mode === "image" ? "Nasıl bir çalışma görseli hazırlayalım?" : mode === "gif" ? "Seçtiğin GIF için kısa bir not (isteğe bağlı)…" : mode === "video" ? "Hangi konuyu videoya dönüştürelim?" : mode === "voice" ? "Sorunu yaz veya mikrofonla anlat…" : "Koçuna bir soru sor…"} rows={1} /><button className={`mic-button ${isRecording ? "recording-button" : ""}`} onClick={toggleRecording} aria-label={isRecording ? "Kaydı durdur" : "Sesli soru sor"}>{isRecording ? <Pause size={17} /> : <Mic size={17} />}</button></div><button className="send-button" onClick={() => sendMessage()} disabled={((!draft.trim() && mode !== "gif") || isSending)} aria-label={mode === "gif" ? "Seçili GIF'i gönder" : "Mesajı gönder"}><Send size={18} /></button></div>
+                <div className="composer-row"><div className={`composer-input-wrap ${isRecording ? "recording" : ""}`}><textarea id="coach-composer" value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); sendMessage(); } }} placeholder={mode === "image" ? "Nasıl bir çalışma görseli hazırlayalım?" : mode === "gif" ? "Seçtiğin GIF için kısa bir not (isteğe bağlı)…" : mode === "video" ? "Hangi konuyu videoya dönüştürelim?" : mode === "solve" ? "İstersen soruyu buraya yazıp örnek soruyu değiştirebilirsin…" : mode === "voice" ? "Sorunu yaz veya mikrofonla anlat…" : "Koçuna bir soru sor…"} rows={1} /><button className={`mic-button ${isRecording ? "recording-button" : ""}`} onClick={toggleRecording} aria-label={isRecording ? "Kaydı durdur" : "Sesli soru sor"}>{isRecording ? <Pause size={17} /> : <Mic size={17} />}</button></div><button className="send-button" onClick={() => sendMessage()} disabled={((!draft.trim() && mode !== "gif" && !(mode === "solve" && selectedChoice)) || isSending)} aria-label={mode === "gif" ? "Seçili GIF'i gönder" : mode === "solve" ? "Seçtiğim cevabı değerlendir" : "Mesajı gönder"}><Send size={18} /></button></div>
                 <div className="composer-hint"><span><Sparkles size={12} /> Koç modu: <b>{modes.find((item) => item.id === mode)?.label}</b></span><span>Enter ile gönder <i>↵</i></span></div>
               </div>
             </section>
