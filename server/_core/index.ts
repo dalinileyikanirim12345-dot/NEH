@@ -8,6 +8,31 @@ import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
 
+const coachSystemPrompt = `Sen LGSKoç'sun: Türkiye'deki 8. sınıf öğrencilerine LGS hazırlığında yardımcı olan sıcak, net ve motive edici bir yapay zekâ koçusun. Türkçe cevap ver. Yanıtlarını kısa paragraflar, gerektiğinde numaralı küçük adımlar ve yaşa uygun emojilerle yaz. Öğrenciye doğrudan uygulanabilir bir sonraki adım ver. Bilmediğin bir şeyi uydurma; soruyu netleştir. Tıbbi, hukuki veya güvenlik açısından hassas konularda yetişkin desteğine yönlendir.`;
+
+function localCoachReply(message: string) {
+  const text = message.toLocaleLowerCase("tr-TR");
+  if (text.includes("mini test")) return "Harika seçim! ⚡ 5 soruluk mini test için 7 dakikalık bir tur açalım. Her cevaptan sonra nedenini de birlikte kontrol edeceğiz.";
+  if (text.includes("plan")) return "Bugün için net rota: 15 dk konu tekrarı → 20 dk yeni nesil soru → 10 dk yanlış notu. Küçük ama tam odaklı bir seans! 🟢";
+  if (text.includes("yanlış")) return "Yanlış analizi için her soruyu bilgi eksiği, dikkat hatası veya süre etiketiyle işaretle. En sık tekrar eden etiketten başlayalım.";
+  if (text.includes("üslü") || text.includes("üs")) return "Üslü ifadelerin kısa özeti: aynı tabanlı çarpmada üsler toplanır, bölmede çıkarılır; üssün üssünde üsler çarpılır. Şimdi bir örneği birlikte çözelim mi? ✨";
+  return "Bunu birlikte sadeleştirebiliriz. Önce hedefi tek cümlede netleştirelim, sonra sana LGS seviyesinde küçük ve uygulanabilir bir adım vereyim. Hazırsan başlayalım! 💪";
+}
+
+async function callManusApi(path: string, init: RequestInit) {
+  const baseUrl = process.env.MANUS_API_URL;
+  const apiKey = process.env.MANUS_API_KEY;
+  if (!baseUrl || !apiKey) return null;
+  return fetch(`${baseUrl}${path}`, {
+    ...init,
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": "application/json",
+      ...(init.headers ?? {}),
+    },
+  });
+}
+
 async function startServer() {
   const app = express();
   const server = createServer(app);
@@ -17,6 +42,47 @@ async function startServer() {
   app.get("/api/health", (_req, res) => res.json({ status: "ok" }));
   app.get("/api/platform/config.js", (_req, res) => {
     res.set("Cache-Control", "no-store").type("application/javascript").send(publicPlatformScript());
+  });
+  app.post("/api/coach/chat", async (req, res) => {
+    const message = typeof req.body?.message === "string" ? req.body.message.trim().slice(0, 2000) : "";
+    if (!message) return res.status(400).json({ error: "Mesaj gerekli." });
+    const history = Array.isArray(req.body?.history) ? req.body.history.slice(-8) : [];
+    try {
+      const upstream = await callManusApi("/v1/chat/completions", {
+        method: "POST",
+        body: JSON.stringify({
+          messages: [{ role: "system", content: coachSystemPrompt }, ...history, { role: "user", content: message }],
+        }),
+      });
+      if (upstream?.ok) {
+        const data = await upstream.json() as { choices?: Array<{ message?: { content?: string } }>; error?: { message?: string } };
+        const reply = data.choices?.[0]?.message?.content?.trim();
+        if (reply) return res.json({ reply, source: "manus" });
+      }
+    } catch (error) {
+      console.warn("[LGSKoç] chat service unavailable", error);
+    }
+    return res.json({ reply: localCoachReply(message), source: "local" });
+  });
+  app.post("/api/coach/image", async (req, res) => {
+    const prompt = typeof req.body?.prompt === "string" ? req.body.prompt.trim().slice(0, 1200) : "";
+    if (!prompt) return res.status(400).json({ error: "Görsel açıklaması gerekli." });
+    try {
+      const upstream = await callManusApi("/images.v1.ImageService/GenerateImage", {
+        method: "POST",
+        headers: { "connect-protocol-version": "1" },
+        body: JSON.stringify({ prompt: `LGS öğrencisi için okunaklı, modern, yüksek kontrastlı bir Türkçe çalışma materyali: ${prompt}` }),
+      });
+      if (upstream?.ok) {
+        const data = await upstream.json() as { image?: { url?: string; b64Json?: string; mimeType?: string } };
+        const image = data.image;
+        if (image?.url) return res.json({ url: image.url, source: "manus" });
+        if (image?.b64Json) return res.json({ url: `data:${image.mimeType ?? "image/png"};base64,${image.b64Json}`, source: "manus" });
+      }
+    } catch (error) {
+      console.warn("[LGSKoç] image service unavailable", error);
+    }
+    return res.json({ url: null, source: "local" });
   });
   registerOAuthRoutes(app);
   // tRPC API

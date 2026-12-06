@@ -8,6 +8,13 @@ import App from "./App";
 import { startLogin } from "./const";
 import "./index.css";
 
+declare global {
+  interface Window {
+    SpeechRecognition: any;
+    webkitSpeechRecognition: any;
+  }
+}
+
 const queryClient = new QueryClient();
 
 const redirectToLoginIfUnauthorized = (error: unknown) => {

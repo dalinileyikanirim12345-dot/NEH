@@ -1,25 +1,366 @@
-import { Button } from "@/components/ui/button";
-import { Loader2 } from "lucide-react";
-import { Streamdown } from 'streamdown';
+import {
+  ArrowUpRight,
+  BarChart3,
+  Bell,
+  BookOpen,
+  BrainCircuit,
+  Check,
+  ChevronRight,
+  Clock3,
+  Flame,
+  Image as ImageIcon,
+  LayoutDashboard,
+  Menu,
+  Mic,
+  MoreHorizontal,
+  Pause,
+  Play,
+  Plus,
+  Send,
+  Sparkles,
+  Target,
+  Volume2,
+  X,
+  Zap,
+} from "lucide-react";
+import { Streamdown } from "streamdown";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 
-/**
- * All content in this page are only for example, replace with your own feature implementation
- * When building pages, remember your instructions in Frontend Workflow, Frontend Best Practices, Design Guide and Common Pitfalls
- */
-export default function Home() {
-  // If theme is switchable in App.tsx, we can implement theme toggling like this:
-  // const { theme, toggleTheme } = useTheme();
+ type Mode = "text" | "voice" | "image" | "gif";
+ type Message = {
+  id: string;
+  role: "coach" | "student";
+  text: string;
+  time: string;
+  asset?: "image" | "gif";
+  imageUrl?: string;
+ };
+
+const modes: Array<{ id: Mode; label: string; icon: typeof Send }> = [
+  { id: "text", label: "Yazılı", icon: Send },
+  { id: "voice", label: "Sesli", icon: Mic },
+  { id: "image", label: "Görsel", icon: ImageIcon },
+  { id: "gif", label: "GIF", icon: Play },
+];
+
+const quickActions = [
+  { label: "Günün mini testi", prompt: "Bugün için 5 soruluk bir mini test hazırlar mısın?", icon: Zap },
+  { label: "Yanlış analizi", prompt: "Son denememdeki yanlışlarımı analiz etmek için bana bir yöntem göster.", icon: BarChart3 },
+  { label: "Konu tekrarı", prompt: "Matematikte üslü ifadeleri hızlıca tekrar ettir.", icon: BookOpen },
+  { label: "Çalışma planı", prompt: "Bugün 45 dakikam var, bana gerçekçi bir çalışma planı çıkar.", icon: Target },
+];
+
+const initialMessages: Message[] = [
+  {
+    id: "welcome",
+    role: "coach",
+    text: "Selam Nadi! 👋 Bugünkü enerjin nasıl? İstersen önce 5 dakikalık bir ısınma sorusuyla başlayalım, istersen zorlandığın konuyu birlikte açalım.",
+    time: "09:41",
+  },
+  {
+    id: "focus",
+    role: "student",
+    text: "Üslü ifadelerde takılıyorum. Kısa bir tekrar yapabilir miyiz?",
+    time: "09:42",
+  },
+  {
+    id: "coach-focus",
+    role: "coach",
+    text: "Tabii! 🧠 Önce ana fikri cebimize koyalım: aynı tabanlı ifadelerde çarpma yaparken üsler toplanır. Şimdi mini bir örnekle pekiştirelim. Hazırsan ilk soruyu gönderiyorum.",
+    time: "09:42",
+    asset: "image",
+  },
+];
+
+const fallbackReply = (input: string, mode: Mode) => {
+  const normalized = input.toLocaleLowerCase("tr-TR");
+  if (mode === "gif") return "Mola kartın hazır! 🎉 3 saniye nefes al, sonra ritme geri dönüyoruz.";
+  if (normalized.includes("mini test")) return "Harika seçim! ⚡ İlk tur: 5 soru, 7 dakika. Her cevaptan sonra nedenini birlikte kontrol edeceğiz. Hazırsan 1. soruyu açıyorum.";
+  if (normalized.includes("plan")) return "Bugün için net rota: 15 dk konu tekrarı → 20 dk yeni nesil soru → 10 dk yanlış notu. Küçük ama tam odaklı bir seans! 🟢";
+  if (normalized.includes("yanlış")) return "Yanlış analizi için her soruyu üç etiketten biriyle işaretle: bilgi eksiği, dikkat hatası, süre. Önce en çok tekrar eden etikete odaklanalım.";
+  if (normalized.includes("üslü") || normalized.includes("üs")) return "Üslü ifadelerin kısa özeti: taban aynıysa çarpmada üsler toplanır, bölmede çıkarılır; üssün üssünde üsler çarpılır. Şimdi bir örneği beraber çözelim mi? ✨";
+  if (mode === "image") return "Çalışma kartını hazırladım! 🧩 Bunu 60 saniye incele, sonra karttaki düğümleri kendi cümlenle anlat.";
+  return "Bunu birlikte sadeleştirebiliriz. Önce hedefi tek cümlede netleştirelim, sonra sana LGS seviyesinde küçük bir adım vereyim. Hazırsan başlayalım! 💪";
+};
+
+function getTime() {
+  return new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit" }).format(new Date());
+}
+
+function StudyCard({ kind, imageUrl }: { kind: "image" | "gif"; imageUrl?: string }) {
+  if (kind === "gif") {
+    return (
+      <div className="gif-card" aria-label="3 saniyelik motivasyon GIF kartı">
+        <div className="gif-grid" />
+        <div className="gif-orbit gif-orbit-one" />
+        <div className="gif-orbit gif-orbit-two" />
+        <div className="gif-copy">
+          <span className="eyebrow">3 SN GIF</span>
+          <strong>NEFES AL.<br />DEVAM ET.</strong>
+          <span className="gif-status"><span /> yeni enerji yüklendi</span>
+        </div>
+        <div className="gif-burst">✦</div>
+      </div>
+    );
+  }
+
+  if (imageUrl) {
+    return <img className="generated-image" src={imageUrl} alt="LGSKoç tarafından oluşturulan çalışma görseli" />;
+  }
 
   return (
-    <div className="min-h-screen flex flex-col">
-      <main>
-        {/* Example: lucide-react for icons */}
-        <Loader2 className="animate-spin" />
-        Example Page
-        {/* Example: Streamdown for markdown rendering */}
-        <Streamdown>Any **markdown** content</Streamdown>
-        <Button variant="default">Example Button</Button>
+    <div className="concept-card" aria-label="Üslü ifadeler konu özeti">
+      <div className="concept-topline"><span>GÖRSEL ÇALIŞMA KARTI</span><span>01 / 03</span></div>
+      <div className="concept-title">ÜSLÜ İFADELER</div>
+      <div className="concept-map">
+        <div className="map-line line-a" /><div className="map-line line-b" /><div className="map-line line-c" />
+        <div className="map-node map-root">aⁿ</div>
+        <div className="map-node map-blue">çarpma<br /><b>üsler toplanır</b></div>
+        <div className="map-node map-green">bölme<br /><b>üsler çıkarılır</b></div>
+        <div className="map-node map-red">üsün üssü<br /><b>üsler çarpılır</b></div>
+      </div>
+      <div className="concept-foot"><span>ÖNCE KURALI SÖYLE</span><span>SONRA ÖRNEĞİ ÇÖZ</span></div>
+    </div>
+  );
+}
+
+function Avatar({ small = false }: { small?: boolean }) {
+  return <div className={small ? "avatar avatar-small" : "avatar"}>NE</div>;
+}
+
+export default function Home() {
+  const [messages, setMessages] = useState<Message[]>(initialMessages);
+  const [draft, setDraft] = useState("");
+  const [mode, setMode] = useState<Mode>("text");
+  const [activeNav, setActiveNav] = useState("Koç ekranı");
+  const [isSending, setIsSending] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+  const [isPlaying, setIsPlaying] = useState<string | null>(null);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const recognitionRef = useRef<any>(null);
+  const endRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, isSending]);
+
+  const speak = (text: string, id: string) => {
+    if (!("speechSynthesis" in window)) {
+      toast.error("Bu tarayıcı sesli okumayı desteklemiyor.");
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = "tr-TR";
+    utterance.rate = 0.98;
+    utterance.pitch = 1.05;
+    utterance.onend = () => setIsPlaying(null);
+    setIsPlaying(id);
+    window.speechSynthesis.speak(utterance);
+  };
+
+  const sendMessage = async (providedText?: string) => {
+    const text = (providedText ?? draft).trim();
+    if (!text || isSending) return;
+    const sentMode = mode;
+    const studentMessage: Message = { id: crypto.randomUUID(), role: "student", text, time: getTime() };
+    setMessages((current) => [...current, studentMessage]);
+    setDraft("");
+    setIsSending(true);
+
+    try {
+      let reply = fallbackReply(text, sentMode);
+      let imageUrl: string | undefined;
+      if (sentMode === "image") {
+        const imageResponse = await fetch("/api/coach/image", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt: text }),
+        });
+        if (imageResponse.ok) {
+          const imageData = await imageResponse.json();
+          imageUrl = imageData.url || undefined;
+        }
+      } else if (sentMode !== "gif") {
+        const chatResponse = await fetch("/api/coach/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message: text,
+            history: messages.slice(-8).map(({ role, text: content }) => ({ role: role === "coach" ? "assistant" : "user", content })),
+          }),
+        });
+        if (chatResponse.ok) {
+          const data = await chatResponse.json();
+          if (data.reply) reply = data.reply;
+        }
+      }
+      const coachMessage: Message = {
+        id: crypto.randomUUID(),
+        role: "coach",
+        text: imageUrl ? "İstediğin görsel çalışma kartı hazır! 🧩" : reply,
+        time: getTime(),
+        asset: sentMode === "gif" ? "gif" : sentMode === "image" ? "image" : undefined,
+        imageUrl,
+      };
+      setMessages((current) => [...current, coachMessage]);
+      if (sentMode === "voice") window.setTimeout(() => speak(reply, coachMessage.id), 180);
+    } catch {
+      const coachMessage: Message = { id: crypto.randomUUID(), role: "coach", text: fallbackReply(text, sentMode), time: getTime(), asset: sentMode === "gif" ? "gif" : sentMode === "image" ? "image" : undefined };
+      setMessages((current) => [...current, coachMessage]);
+      toast.info("Koç bağlantısı yenilenirken yerel çalışma modu kullanılıyor.");
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  const toggleRecording = () => {
+    if (isRecording) {
+      recognitionRef.current?.stop();
+      setIsRecording(false);
+      return;
+    }
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      toast.info("Sesli giriş bu tarayıcıda kapalı. Sorunu yazarak da gönderebilirsin.");
+      return;
+    }
+    const recognition = new SpeechRecognition();
+    recognition.lang = "tr-TR";
+    recognition.interimResults = true;
+    recognition.continuous = false;
+    recognition.onresult = (event: any) => {
+      const transcript = Array.from(event.results).map((result: any) => result[0].transcript).join("");
+      setDraft(transcript);
+    };
+    recognition.onerror = () => {
+      setIsRecording(false);
+      toast.error("Sesini anlayamadım, bir kez daha dener misin?");
+    };
+    recognition.onend = () => setIsRecording(false);
+    recognitionRef.current = recognition;
+    recognition.start();
+    setIsRecording(true);
+    toast.success("Seni dinliyorum…");
+  };
+
+  const selectMode = (nextMode: Mode) => {
+    setMode(nextMode);
+    const labels: Record<Mode, string> = { text: "Yazılı koç modu açıldı.", voice: "Sesli koç modu açıldı.", image: "Görsel üretim modu açıldı.", gif: "3 saniyelik GIF modu açıldı." };
+    toast.success(labels[nextMode]);
+  };
+
+  const handleQuickAction = (prompt: string) => {
+    setMode("text");
+    setDraft(prompt);
+    window.setTimeout(() => document.getElementById("coach-composer")?.focus(), 20);
+  };
+
+  return (
+    <div className="app-shell">
+      <aside className={`sidebar ${isSidebarOpen ? "sidebar-open" : ""}`}>
+        <div className="brand-row">
+          <div className="brand-mark"><span>LGS</span><i /></div>
+          <div className="brand-word">Koç<span>.</span></div>
+          <button className="mobile-close" onClick={() => setIsSidebarOpen(false)} aria-label="Menüyü kapat"><X size={18} /></button>
+        </div>
+        <div className="brand-subtitle">AI ÇALIŞMA KOKPİTİ <span>v1.0</span></div>
+        <div className="status-pill"><span className="status-dot" /> AI AKTİF <small>•</small> 7/24 HAZIR</div>
+
+        <nav className="main-nav" aria-label="Ana menü">
+          <div className="nav-caption">ÇALIŞMA ALANI</div>
+          {[
+            { label: "Koç ekranı", icon: LayoutDashboard },
+            { label: "Hedefim", icon: Target },
+            { label: "Deneme analizleri", icon: BarChart3 },
+          ].map(({ label, icon: Icon }) => (
+            <button key={label} className={`nav-item ${activeNav === label ? "active" : ""}`} onClick={() => { setActiveNav(label); setIsSidebarOpen(false); }}>
+              <Icon size={17} /><span>{label}</span>{activeNav === label && <ChevronRight size={14} className="nav-arrow" />}
+            </button>
+          ))}
+          <div className="nav-caption nav-caption-spaced">SENİN KÜTÜPHANEN</div>
+          <button className="nav-item" onClick={() => toast.info("Kaydettiğin kartlar çok yakında burada.")}><BookOpen size={17} /><span>Konu kartlarım</span><span className="nav-count">12</span></button>
+          <button className="nav-item" onClick={() => toast.info("Çözdüğün sorular burada arşivlenecek.")}><BrainCircuit size={17} /><span>Soru arşivim</span></button>
+        </nav>
+
+        <div className="sidebar-bottom">
+          <div className="streak-card">
+            <div className="streak-icon"><Flame size={18} /></div>
+            <div><span className="metric-label">ÇALIŞMA SERİSİ</span><strong>8 gün</strong></div>
+            <span className="streak-up">+2</span>
+          </div>
+          <div className="profile-row"><Avatar small /><div className="profile-copy"><strong>Nadi Eren</strong><span>8. sınıf • LGS 2027</span></div><MoreHorizontal size={17} /></div>
+        </div>
+      </aside>
+
+      {isSidebarOpen && <button className="sidebar-overlay" onClick={() => setIsSidebarOpen(false)} aria-label="Menüyü kapat" />}
+
+      <main className="main-content">
+        <header className="topbar">
+          <button className="mobile-menu" onClick={() => setIsSidebarOpen(true)} aria-label="Menüyü aç"><Menu size={20} /></button>
+          <div className="crumbs"><span>KOÇ EKRANI</span><ChevronRight size={14} /><strong>BUGÜN</strong></div>
+          <div className="topbar-actions"><span className="today-date">06 ARALIK 2026</span><button className="icon-button" aria-label="Bildirimler" onClick={() => toast.info("Bugün 2 yeni çalışma önerin var.")}><Bell size={17} /><i className="notification-dot" /></button><Avatar /></div>
+        </header>
+
+        <section className="content-wrap">
+          <div className="intro-row">
+            <div><div className="section-kicker"><span /> GÜNÜN KOKPİTİ</div><h1>Nadi, bugün <em>ne çalışıyoruz?</em></h1><p>Küçük bir adım, sınav günü büyük fark. Rotanı birlikte kuralım.</p></div>
+            <button className="focus-button" onClick={() => handleQuickAction("Bugün için 45 dakikalık odaklı bir çalışma planı çıkar.")}><Zap size={16} /> ODAK MODU <ArrowUpRight size={15} /></button>
+          </div>
+
+          <div className="stats-row">
+            <div className="stat-card stat-red"><div className="stat-icon"><Target size={17} /></div><div><span className="metric-label">BUGÜNÜN HEDEFİ</span><strong>62 <small>/ 100 soru</small></strong><div className="stat-progress"><span style={{ width: "62%" }} /></div></div><b>%62</b></div>
+            <div className="stat-card stat-blue"><div className="stat-icon"><Clock3 size={17} /></div><div><span className="metric-label">ODAK SÜRESİ</span><strong>48 <small>/ 60 dakika</small></strong><div className="stat-progress"><span style={{ width: "80%" }} /></div></div><b>%80</b></div>
+            <div className="stat-card stat-green"><div className="stat-icon"><Check size={17} /></div><div><span className="metric-label">TAMAMLANAN GÖREV</span><strong>4 <small>/ 5 görev</small></strong><div className="stat-progress"><span style={{ width: "80%" }} /></div></div><b>%80</b></div>
+          </div>
+
+          <div className="workspace-grid">
+            <section className="chat-panel">
+              <div className="panel-head"><div className="panel-title"><div className="coach-avatar"><Sparkles size={17} /></div><div><div className="eyebrow">LGSKOÇ / CANLI SOHBET</div><h2>Çalışma arkadaşın burada <span className="live-pulse" /></h2></div></div><button className="more-button" aria-label="Sohbet seçenekleri"><MoreHorizontal size={19} /></button></div>
+              <div className="chat-feed">
+                <div className="day-divider"><span>BUGÜN, 06 ARALIK</span></div>
+                {messages.map((message) => (
+                  <div key={message.id} className={`message-row ${message.role === "student" ? "student-row" : ""}`}>
+                    {message.role === "coach" ? <div className="coach-mini"><Sparkles size={14} /></div> : <Avatar small />}
+                    <div className="message-stack"><div className={`message-bubble ${message.role === "student" ? "student-bubble" : "coach-bubble"}`}>{message.role === "coach" ? <Streamdown>{message.text}</Streamdown> : <p>{message.text}</p>}{message.asset && <StudyCard kind={message.asset} imageUrl={message.imageUrl} />}</div><div className="message-meta"><span>{message.time}</span>{message.role === "coach" && <button onClick={() => speak(message.text, message.id)} className={isPlaying === message.id ? "is-speaking" : ""} aria-label="Yanıtı sesli oku"><Volume2 size={13} /> {isPlaying === message.id ? "Dinleniyor" : "Dinle"}</button>}</div></div>
+                  </div>
+                ))}
+                {isSending && <div className="message-row"><div className="coach-mini"><Sparkles size={14} /></div><div className="typing-bubble"><span /><span /><span /></div></div>}
+                <div ref={endRef} />
+              </div>
+              <div className="composer-zone">
+                <div className="mode-tabs" role="tablist" aria-label="Koç modu">
+                  {modes.map(({ id, label, icon: Icon }) => <button key={id} className={`mode-tab ${mode === id ? `mode-${id} active` : ""}`} onClick={() => selectMode(id)} role="tab" aria-selected={mode === id}><Icon size={14} />{label}</button>)}
+                </div>
+                <div className="composer-row"><div className={`composer-input-wrap ${isRecording ? "recording" : ""}`}><textarea id="coach-composer" value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); sendMessage(); } }} placeholder={mode === "image" ? "Nasıl bir çalışma görseli hazırlayalım?" : mode === "gif" ? "Hangi an için motivasyon GIF'i?" : mode === "voice" ? "Sorunu yaz veya mikrofonla anlat…" : "Koçuna bir soru sor…"} rows={1} /><button className={`mic-button ${isRecording ? "recording-button" : ""}`} onClick={toggleRecording} aria-label={isRecording ? "Kaydı durdur" : "Sesli soru sor"}>{isRecording ? <Pause size={17} /> : <Mic size={17} />}</button></div><button className="send-button" onClick={() => sendMessage()} disabled={!draft.trim() || isSending} aria-label="Mesajı gönder"><Send size={18} /></button></div>
+                <div className="composer-hint"><span><Sparkles size={12} /> Koç modu: <b>{modes.find((item) => item.id === mode)?.label}</b></span><span>Enter ile gönder <i>↵</i></span></div>
+              </div>
+            </section>
+
+            <aside className="right-rail">
+              <div className="rail-head"><div><div className="section-kicker"><span /> BUGÜNÜN ROTASI</div><h2>Şimdi sırada</h2></div><button className="more-button" aria-label="Rota seçenekleri"><MoreHorizontal size={19} /></button></div>
+              <div className="route-card route-highlight"><div className="route-number">01</div><div className="route-content"><span className="route-tag tag-red">ŞİMDİ</span><h3>Üslü ifadeler</h3><p>Kuralı kavra, 5 soru çöz.</p><div className="route-meta"><span><Clock3 size={13} /> 15 dk</span><span><Target size={13} /> 5 soru</span></div></div><button className="route-play" onClick={() => handleQuickAction("Üslü ifadeler için 5 soruluk mini bir tur başlat.")} aria-label="Görevi başlat"><Play size={15} fill="currentColor" /></button></div>
+              <div className="route-card"><div className="route-number muted-number">02</div><div className="route-content"><span className="route-tag tag-blue">SONRA</span><h3>Fen / Basınç</h3><p>Kısa konu tekrarı</p><div className="route-meta"><span><Clock3 size={13} /> 12 dk</span></div></div><button className="route-check" onClick={() => toast.success("Bu görev sırana eklendi.")} aria-label="Görevi sıraya ekle"><Plus size={16} /></button></div>
+              <div className="route-card completed-card"><div className="route-number muted-number">03</div><div className="route-content"><span className="route-tag tag-green">TAMAMLANDI</span><h3>Türkçe / Paragraf</h3><p>10 soruluk hız turu</p></div><div className="complete-icon"><Check size={15} /></div></div>
+
+              <div className="balance-card"><div className="rail-head small-head"><div><div className="section-kicker"><span /> DERS DENGESİ</div><h2>Bu haftanın sinyali</h2></div><button className="text-button" onClick={() => setActiveNav("Deneme analizleri")}>detay <ArrowUpRight size={13} /></button></div><div className="balance-item"><div><span>Matematik</span><b>72%</b></div><div className="balance-bar"><span className="bar-red" style={{ width: "72%" }} /></div></div><div className="balance-item"><div><span>Fen Bilimleri</span><b>58%</b></div><div className="balance-bar"><span className="bar-blue" style={{ width: "58%" }} /></div></div><div className="balance-item"><div><span>Türkçe</span><b>84%</b></div><div className="balance-bar"><span className="bar-green" style={{ width: "84%" }} /></div></div><div className="balance-item"><div><span>İnkılap</span><b>46%</b></div><div className="balance-bar"><span className="bar-yellow" style={{ width: "46%" }} /></div></div></div>
+
+              <div className="mini-mission"><div className="mission-icon"><Sparkles size={17} /></div><div><span className="eyebrow">KOÇTAN NOT</span><p>Bugün zorlandığın konuyu erteleme. <b>10 dakikalık başlangıç</b> bile ritmi geri getirir.</p></div></div>
+            </aside>
+          </div>
+
+          <div className="quick-section"><div className="quick-section-head"><div><div className="section-kicker"><span /> HIZLI GÖREVLER</div><h2>Bir sonraki adımı seç</h2></div><span className="quick-caption">tek tıkla hazır komut</span></div><div className="quick-grid">{quickActions.map(({ label, prompt, icon: Icon }) => <button key={label} className="quick-card" onClick={() => handleQuickAction(prompt)}><div className="quick-icon"><Icon size={17} /></div><span>{label}</span><ArrowUpRight size={15} /></button>)}</div></div>
+        </section>
+        <footer className="footer-note"><span>LGSKoç, yanında. <span className="neon-green">Birlikte daha net.</span></span><span>ver. 1.0.0 <span className="footer-separator">/</span> AI çalışma kokpiti</span></footer>
       </main>
     </div>
   );
+}
+
+declare global {
+  interface Window {
+    SpeechRecognition: any;
+    webkitSpeechRecognition: any;
+  }
 }
