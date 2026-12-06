@@ -30,6 +30,8 @@ import { Streamdown } from "streamdown";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { toast } from "sonner";
 import { questionBank, type Question } from "../data/questionBank";
+import { containsOffensiveLanguage, moderationWarning } from "../lib/contentFilter";
+import StudyTools from "../components/StudyTools";
 
  type Mode = "text" | "voice" | "image" | "gif" | "video" | "solve";
  type Message = {
@@ -235,6 +237,11 @@ export default function Home() {
       : "";
     const text = (providedText ?? (mode === "gif" ? `GIF gönder: ${gifCatalog.find((item) => item.id === selectedGif)?.title ?? "motivasyon"}` : mode === "solve" ? quizText : draft)).trim();
     if (!text || isSending) return;
+    if (containsOffensiveLanguage(text)) {
+      setDraft("");
+      toast.warning(moderationWarning, { duration: 5000 });
+      return;
+    }
     const sentMode = mode;
     const studentMessage: Message = { id: crypto.randomUUID(), role: "student", text: mode === "solve" ? quizDisplayText : text, time: getTime() };
     setMessages((current) => [...current, studentMessage]);
@@ -264,6 +271,12 @@ export default function Home() {
             history: messages.slice(-8).map(({ role, text: content }) => ({ role: role === "coach" ? "assistant" : "user", content })),
           }),
         });
+        if (chatResponse.status === 422) {
+          const moderation = await chatResponse.json().catch(() => ({ error: moderationWarning }));
+          setMessages((current) => current.filter((message) => message.id !== studentMessage.id));
+          toast.warning(moderation.error || moderationWarning, { duration: 5000 });
+          return;
+        }
         if (chatResponse.ok) {
           const data = await chatResponse.json();
           if (data.reply) reply = data.reply;
@@ -340,19 +353,19 @@ export default function Home() {
     <div className="app-shell" style={{ "--accent-primary": palettes[paletteName][0], "--accent-secondary": palettes[paletteName][1] } as CSSProperties}>
       <aside className={`sidebar ${isSidebarOpen ? "sidebar-open" : ""}`}>
         <div className="brand-row">
-          <div className="brand-mark"><span>LGS</span><i /></div>
-          <div className="brand-word">Koç<span>.</span></div>
+          <img className="neh-logo" src="/neh-logo.svg" alt="öğrenci hayatı — NEH" />
           <button className="mobile-close" onClick={() => setIsSidebarOpen(false)} aria-label="Menüyü kapat"><X size={18} /></button>
         </div>
-        <div className="brand-subtitle">8. SINIF • LGS KOKPİTİ <span>v1.0</span></div>
+        <div className="brand-subtitle">8. SINIF • LGS ÇALIŞMA ALANI <span>NEH</span></div>
         <div className="status-pill"><span className="status-dot" /> AI AKTİF <small>•</small> 7/24 HAZIR</div>
 
         <nav className="main-nav" aria-label="Ana menü">
           <div className="nav-caption">ÇALIŞMA ALANI</div>
-          {[
-            { label: "Koç ekranı", icon: LayoutDashboard },
-            { label: "Hedefim", icon: Target },
-            { label: "Deneme analizleri", icon: BarChart3 },
+            {[
+              { label: "Koç ekranı", icon: LayoutDashboard },
+              { label: "Hedefim", icon: Target },
+              { label: "Deneme analizleri", icon: BarChart3 },
+              { label: "Çalışma araçları", icon: Clock3 },
           ].map(({ label, icon: Icon }) => (
             <button key={label} className={`nav-item ${activeNav === label ? "active" : ""}`} onClick={() => { setActiveNav(label); setIsSidebarOpen(false); }}>
               <Icon size={17} /><span>{label}</span>{activeNav === label && <ChevronRight size={14} className="nav-arrow" />}
@@ -444,10 +457,11 @@ export default function Home() {
             </aside>
           </div>
 
-          <div className="quick-section"><div className="quick-section-head"><div><div className="section-kicker"><span /> HIZLI GÖREVLER</div><h2>Bir sonraki adımı seç</h2></div><span className="quick-caption">tek tıkla hazır komut</span></div><div className="quick-grid">{quickActions.map(({ label, prompt, icon: Icon }) => <button key={label} className="quick-card" onClick={() => handleQuickAction(prompt)}><div className="quick-icon"><Icon size={17} /></div><span>{label}</span><ArrowUpRight size={15} /></button>)}</div></div>
+              <div className="quick-section"><div className="quick-section-head"><div><div className="section-kicker"><span /> HIZLI GÖREVLER</div><h2>Bir sonraki adımı seç</h2></div><span className="quick-caption">tek tıkla hazır komut</span></div><div className="quick-grid">{quickActions.map(({ label, prompt, icon: Icon }) => <button key={label} className="quick-card" onClick={() => handleQuickAction(prompt)}><div className="quick-icon"><Icon size={17} /></div><span>{label}</span><ArrowUpRight size={15} /></button>)}</div></div>
         </section>
-        <footer className="footer-note"><span>LGSKoç, yanında. <span className="neon-green">Birlikte daha net.</span></span><span>ver. 1.0.0 <span className="footer-separator">/</span> AI çalışma kokpiti</span></footer>
+        <footer className="footer-note"><span>öğrenci hayatı, yanında. <span className="neon-green">Birlikte daha net.</span></span><span>NEH <span className="footer-separator">/</span> 8. sınıf LGS çalışma alanı</span></footer>
       </main>
+      {activeNav === "Çalışma araçları" && <StudyTools onClose={() => setActiveNav("Koç ekranı")} />}
     </div>
   );
 }

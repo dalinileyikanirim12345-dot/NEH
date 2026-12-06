@@ -12,7 +12,18 @@ const coachSystemPrompt = `Sen LGSKoç'sun: Türkiye'deki 8. sınıf öğrencile
 
 Bir çoktan seçmeli soru geldiğinde mutlaka şu sırayla değerlendir: (1) öğrencinin seçimini belirt, (2) doğru cevabı söyle, (3) çözüm mantığını adım adım açıkla, (4) seçilen seçeneğin neden doğru/yanlış olduğunu ve diğer seçeneklerin neden elendiğini anlat, (5) kesinlik düzeyini 'Kesin', 'Güçlü olasılık' veya 'Belirsiz — şu bilgi eksik' olarak açıkça yaz. Soru veya seçenekler eksikse tahmin ederek kesinlikle doğru deme; eksik bilgiyi iste.
 
-Açık uçlu cevaplarda cevabı 'Doğru', 'Kısmen doğru' veya 'Yanlış' diye sınıflandır; öğrencinin doğru düşüncelerini, eksik/yanlış noktalarını ve daha iyi örnek cevabı ayrı göster. Matematikte işlemleri kontrol et ve sonucu gerekçelendir; Türkçe/fen/sosyal sorularında kavram ve kanıt bağlantısını denetle. Bilmediğin bir şeyi uydurma; soruyu netleştir. Tıbbi, hukuki veya güvenlik açısından hassas konularda yetişkin desteğine yönlendir.`;
+ Açık uçlu cevaplarda cevabı 'Doğru', 'Kısmen doğru' veya 'Yanlış' diye sınıflandır; öğrencinin doğru düşüncelerini, eksik/yanlış noktalarını ve daha iyi örnek cevabı ayrı göster. Matematikte işlemleri kontrol et ve sonucu gerekçelendir; Türkçe/fen/sosyal sorularında kavram ve kanıt bağlantısını denetle. Bilmediğin bir şeyi uydurma; soruyu netleştir. Tıbbi, hukuki veya güvenlik açısından hassas konularda yetişkin desteğine yönlendir.`;
+
+const moderationWarning = "Bu mesajda uygun olmayan bir ifade olduğu için otomatik olarak silindi. LGSKoç’ta saygılı bir dil kullanalım.";
+const blockedModerationTerms = ["amk", "aq", "amina koyayim", "orospu", "siktir", "sikik", "sikmek", "sikeyim", "fuck", "shit", "bitch", "pic", "piç", "pezevenk", "yavşak", "şerefsiz", "serefsiz", "gerizekalı", "gerizekali", "dangalak", "salak", "aptal", "mal herif", "bok kafalı", "bok kafali"];
+
+function containsOffensiveLanguage(value: string) {
+  const normalized = value.toLocaleLowerCase("tr-TR").normalize("NFKC").replace(/[ıİ]/g, "i").replace(/[şŞ]/g, "s").replace(/[ğĞ]/g, "g").replace(/[üÜ]/g, "u").replace(/[öÖ]/g, "o").replace(/[çÇ]/g, "c").replace(/[^a-z0-9]+/g, " ").trim();
+  return blockedModerationTerms.some((term) => {
+    const cleanTerm = term.toLocaleLowerCase("tr-TR").normalize("NFKC").replace(/[ıİ]/g, "i").replace(/[şŞ]/g, "s").replace(/[ğĞ]/g, "g").replace(/[üÜ]/g, "u").replace(/[öÖ]/g, "o").replace(/[çÇ]/g, "c");
+    return normalized.split(" ").includes(cleanTerm) || normalized === cleanTerm || normalized.includes(` ${cleanTerm} `);
+  });
+}
 
 function localCoachReply(message: string) {
   const text = message.toLocaleLowerCase("tr-TR");
@@ -55,6 +66,7 @@ async function startServer() {
   app.post("/api/coach/chat", async (req, res) => {
     const message = typeof req.body?.message === "string" ? req.body.message.trim().slice(0, 2000) : "";
     if (!message) return res.status(400).json({ error: "Mesaj gerekli." });
+    if (containsOffensiveLanguage(message)) return res.status(422).json({ error: moderationWarning, moderated: true });
     const history = Array.isArray(req.body?.history) ? req.body.history.slice(-8) : [];
     try {
       const upstream = await callManusApi("/v1/chat/completions", {
