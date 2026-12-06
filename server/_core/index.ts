@@ -86,13 +86,14 @@ async function startServer() {
     const requested = Number(req.query.count ?? 5);
     const count = Number.isFinite(requested) ? Math.max(1, Math.min(500, Math.floor(requested))) : 5;
     const subject = typeof req.query.subject === "string" && req.query.subject !== "Tümü" ? req.query.subject : "tüm 8. sınıf LGS dersleri";
+    const topic = typeof req.query.topic === "string" && req.query.topic !== "Tümü" ? req.query.topic : "çeşitli üniteler";
     try {
       const upstream = await callManusApi("/v1/chat/completions", {
         method: "POST",
         body: JSON.stringify({
           messages: [
             { role: "system", content: "Sen 8. sınıf LGS soru editörüsün. Yalnızca geçerli JSON dizi döndür. Her nesnede subject, topic, difficulty, text, options (A-D metinleri), answer (A-D) ve explanation alanları olsun. Sorular özgün, Türkçe, müfredata uygun ve çözülebilir olsun." },
-            { role: "user", content: `${count} adet 8. sınıf LGS sorusu üret. Ders kapsamı: ${subject}. Çeşitli alt konular ve Kolay/Orta/Zor zorlukları kullan. JSON dışında hiçbir şey yazma.` },
+            { role: "user", content: `${count} adet 8. sınıf LGS sorusu üret. Ders kapsamı: ${subject}. Ünite/konu kapsamı: ${topic}. Aynı soru şablonunu veya yalnızca sayıları değiştirerek tekrar etme; farklı kazanım ve soru türleri kullan. Kolay/Orta/Zor zorlukları dengeli dağıt. JSON dışında hiçbir şey yazma.` },
           ],
         }),
       });
@@ -108,7 +109,10 @@ async function startServer() {
     } catch (error) {
       console.warn("[LGSKoç] question generation unavailable, using local cache", error);
     }
-    const fallback = questionBank.slice(0, count).map((item, index) => ({ ...item, id: `cache-${item.id}-${index}`, source: "local-cache" }));
+    const fallbackPool = questionBank.filter((item) => (subject === "tüm 8. sınıf LGS dersleri" || item.subject === subject) && (topic === "çeşitli üniteler" || item.topic === topic));
+    const sourcePool = fallbackPool.length ? fallbackPool : questionBank;
+    const start = Math.floor(Math.random() * sourcePool.length);
+    const fallback = Array.from({ length: Math.min(count, sourcePool.length) }, (_, index) => sourcePool[(start + index) % sourcePool.length]).map((item, index) => ({ ...item, id: `cache-${item.id}-${Date.now()}-${index}`, source: "local-cache" }));
     return res.json({ questions: fallback, source: "local-cache", cached: true, count: fallback.length });
   });
   app.get("/api/platform/config.js", (_req, res) => {

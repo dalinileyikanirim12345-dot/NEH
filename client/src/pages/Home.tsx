@@ -186,6 +186,7 @@ export default function Home() {
   const [selectedChoice, setSelectedChoice] = useState<string | null>(null);
   const [currentQuestion, setCurrentQuestion] = useState<Question>(questionBank[0]);
   const [subjectFilter, setSubjectFilter] = useState("Tümü");
+  const [topicFilter, setTopicFilter] = useState("Tümü");
   const [difficultyFilter, setDifficultyFilter] = useState("Tümü");
   const [paletteName, setPaletteName] = useState<keyof typeof palettes>(() => (localStorage.getItem("lgskoc-palette") as keyof typeof palettes) || "Derin Mavi");
   const [countdown, setCountdown] = useState("");
@@ -197,6 +198,7 @@ export default function Home() {
   const [showFinal20, setShowFinal20] = useState(false);
   const recognitionRef = useRef<any>(null);
   const endRef = useRef<HTMLDivElement>(null);
+  const availableTopics = Array.from(new Set(questionBank.filter((question) => subjectFilter === "Tümü" || question.subject === subjectFilter).map((question) => question.topic))).sort((a, b) => a.localeCompare(b, "tr"));
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -236,8 +238,8 @@ export default function Home() {
     window.speechSynthesis.speak(utterance);
   };
 
-  const pickQuestion = (subject = subjectFilter, difficulty = difficultyFilter) => {
-    const pool = questionBank.filter((question) => (subject === "Tümü" || question.subject === subject) && (difficulty === "Tümü" || question.difficulty === difficulty));
+  const pickQuestion = (subject = subjectFilter, topic = topicFilter, difficulty = difficultyFilter) => {
+    const pool = questionBank.filter((question) => (subject === "Tümü" || question.subject === subject) && (topic === "Tümü" || question.topic === topic) && (difficulty === "Tümü" || question.difficulty === difficulty));
     setCurrentQuestion(pool[Math.floor(Math.random() * pool.length)] ?? questionBank[0]);
     setSelectedChoice(null);
   };
@@ -447,10 +449,11 @@ export default function Home() {
                   {modes.map(({ id, label, icon: Icon }) => <button key={id} className={`mode-tab ${mode === id ? `mode-${id} active` : ""}`} onClick={() => selectMode(id)} role="tab" aria-selected={mode === id}><Icon size={14} />{label}</button>)}
                 </div>
                 {mode === "solve" && <div className="solve-box">
-                  <div className="solve-head"><div><span className="eyebrow">8. SINIF / ETKİLEŞİMLİ SORU ÇÖZ</span><strong>{currentQuestion.subject} · 500 LGS soruluk havuzdan</strong></div><span className="certainty-note">Kesinlik analizi</span></div>
+                  <div className="solve-head"><div><span className="eyebrow">8. SINIF / ETKİLEŞİMLİ SORU ÇÖZ</span><strong>{currentQuestion.subject} · {currentQuestion.topic} · 500 farklı LGS sorusu</strong></div><span className="certainty-note">Kesinlik analizi</span></div>
                   <div className="question-filters" aria-label="Soru filtreleri">
-                    <label>Ders<select value={subjectFilter} onChange={(event) => { const value = event.target.value; setSubjectFilter(value); pickQuestion(value, difficultyFilter); }}><option>Tümü</option><option>Matematik</option><option>Türkçe</option><option>Fen Bilimleri</option><option>İnkılap Tarihi</option><option>Din Kültürü</option><option>İngilizce</option></select></label>
-                    <label>Zorluk<select value={difficultyFilter} onChange={(event) => { const value = event.target.value; setDifficultyFilter(value); pickQuestion(subjectFilter, value); }}><option>Tümü</option><option>Kolay</option><option>Orta</option><option>Zor</option></select></label>
+                    <label>Ders<select value={subjectFilter} onChange={(event) => { const value = event.target.value; setSubjectFilter(value); setTopicFilter("Tümü"); pickQuestion(value, "Tümü", difficultyFilter); }}><option>Tümü</option><option>Matematik</option><option>Türkçe</option><option>Fen Bilimleri</option><option>İnkılap Tarihi</option><option>Din Kültürü</option><option>İngilizce</option></select></label>
+                    <label>Ünite<select value={availableTopics.includes(topicFilter) ? topicFilter : "Tümü"} onChange={(event) => { const value = event.target.value; setTopicFilter(value); pickQuestion(subjectFilter, value, difficultyFilter); }}><option>Tümü</option>{availableTopics.map((topic) => <option key={topic}>{topic}</option>)}</select></label>
+                    <label>Zorluk<select value={difficultyFilter} onChange={(event) => { const value = event.target.value; setDifficultyFilter(value); pickQuestion(subjectFilter, topicFilter, value); }}><option>Tümü</option><option>Kolay</option><option>Orta</option><option>Zor</option></select></label>
                     <button type="button" className="new-question-button" onClick={() => pickQuestion()}>Yeni soru</button>
                   </div>
                   <div className="solve-question">{draft.trim() || currentQuestion.question}</div>
