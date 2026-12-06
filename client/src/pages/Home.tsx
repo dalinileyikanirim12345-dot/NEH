@@ -353,7 +353,7 @@ export default function Home() {
     <div className="app-shell" style={{ "--accent-primary": palettes[paletteName][0], "--accent-secondary": palettes[paletteName][1] } as CSSProperties}>
       <aside className={`sidebar ${isSidebarOpen ? "sidebar-open" : ""}`}>
         <div className="brand-row">
-          <img className="neh-logo" src="/neh-logo.svg" alt="öğrenci hayatı — NEH" />
+          <img className="neh-logo" src="/ogrenci-hayati-ana-logo.png" alt="Öğrenci Hayatı LGS — by NEH" />
           <button className="mobile-close" onClick={() => setIsSidebarOpen(false)} aria-label="Menüyü kapat"><X size={18} /></button>
         </div>
         <div className="brand-subtitle">8. SINIF • LGS ÇALIŞMA ALANI <span>NEH</span></div>
