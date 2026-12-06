@@ -27,7 +27,7 @@ import {
   Zap,
 } from "lucide-react";
 import { Streamdown } from "streamdown";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { toast } from "sonner";
 import { questionBank, type Question } from "../data/questionBank";
 
@@ -110,6 +110,20 @@ function getTime() {
   return new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit" }).format(new Date());
 }
 
+const palettes = {
+  "Zümrüt & Okyanus": ["#059669", "#0284c7"],
+  "Enerjik Gün Batımı": ["#ea580c", "#e11d48"],
+  "Derin Mavi": ["#2563eb", "#0891b2"],
+  "Doğa & Orman": ["#0f766e", "#65a30d"],
+} as const;
+
+function getNextExamDate(now = new Date()) {
+  const year = now.getMonth() >= 5 ? now.getFullYear() + 1 : now.getFullYear();
+  const date = new Date(year, 5, 1, 9, 30, 0);
+  while (date.getDay() !== 0) date.setDate(date.getDate() + 1);
+  return date;
+}
+
 function StudyCard({ kind, imageUrl, gifId, videoUrl }: { kind: "image" | "gif" | "video"; imageUrl?: string; gifId?: string; videoUrl?: string }) {
   if (kind === "gif") {
     const gif = gifCatalog.find((item) => item.id === gifId) ?? gifCatalog[0];
@@ -157,12 +171,35 @@ export default function Home() {
   const [gifSearch, setGifSearch] = useState("");
   const [selectedChoice, setSelectedChoice] = useState<string | null>(null);
   const [currentQuestion, setCurrentQuestion] = useState<Question>(questionBank[0]);
+  const [subjectFilter, setSubjectFilter] = useState("Tümü");
+  const [difficultyFilter, setDifficultyFilter] = useState("Tümü");
+  const [paletteName, setPaletteName] = useState<keyof typeof palettes>(() => (localStorage.getItem("lgskoc-palette") as keyof typeof palettes) || "Derin Mavi");
+  const [countdown, setCountdown] = useState("");
   const recognitionRef = useRef<any>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, isSending]);
+
+  useEffect(() => {
+    localStorage.setItem("lgskoc-palette", paletteName);
+    const root = document.documentElement;
+    root.style.setProperty("--accent-primary", palettes[paletteName][0]);
+    root.style.setProperty("--accent-secondary", palettes[paletteName][1]);
+  }, [paletteName]);
+
+  useEffect(() => {
+    const updateCountdown = () => {
+      const remaining = Math.max(0, getNextExamDate().getTime() - Date.now());
+      const days = Math.floor(remaining / 86400000);
+      const hours = Math.floor((remaining % 86400000) / 3600000);
+      setCountdown(`${days} gün ${hours} saat`);
+    };
+    updateCountdown();
+    const timer = window.setInterval(updateCountdown, 60000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const speak = (text: string, id: string) => {
     if (!("speechSynthesis" in window)) {
@@ -177,6 +214,12 @@ export default function Home() {
     utterance.onend = () => setIsPlaying(null);
     setIsPlaying(id);
     window.speechSynthesis.speak(utterance);
+  };
+
+  const pickQuestion = (subject = subjectFilter, difficulty = difficultyFilter) => {
+    const pool = questionBank.filter((question) => (subject === "Tümü" || question.subject === subject) && (difficulty === "Tümü" || question.difficulty === difficulty));
+    setCurrentQuestion(pool[Math.floor(Math.random() * pool.length)] ?? questionBank[0]);
+    setSelectedChoice(null);
   };
 
   const sendMessage = async (providedText?: string) => {
@@ -196,10 +239,7 @@ export default function Home() {
     const studentMessage: Message = { id: crypto.randomUUID(), role: "student", text: mode === "solve" ? quizDisplayText : text, time: getTime() };
     setMessages((current) => [...current, studentMessage]);
     setDraft("");
-    if (sentMode === "solve") {
-      setSelectedChoice(null);
-      setCurrentQuestion(questionBank[Math.floor(Math.random() * questionBank.length)]);
-    }
+    if (sentMode === "solve") pickQuestion();
     setIsSending(true);
 
     try {
@@ -283,6 +323,7 @@ export default function Home() {
 
   const selectMode = (nextMode: Mode) => {
     setMode(nextMode);
+    if (nextMode === "solve") pickQuestion();
     const labels: Record<Mode, string> = { text: "Yazılı koç modu açıldı.", voice: "Sesli koç modu açıldı.", image: "Görsel üretim modu açıldı.", gif: "GIF Mağazası açıldı; hazır bir GIF seç.", video: "Video üretim modu açıldı.", solve: "Soru çözme modu açıldı; bir şık seç ve nedenini birlikte inceleyelim." };
     toast.success(labels[nextMode]);
   };
@@ -296,7 +337,7 @@ export default function Home() {
   const visibleGifs = gifCatalog.filter((gif) => `${gif.title} ${gif.label} ${gif.tags}`.toLocaleLowerCase("tr-TR").includes(gifSearch.toLocaleLowerCase("tr-TR")));
 
   return (
-    <div className="app-shell">
+    <div className="app-shell" style={{ "--accent-primary": palettes[paletteName][0], "--accent-secondary": palettes[paletteName][1] } as CSSProperties}>
       <aside className={`sidebar ${isSidebarOpen ? "sidebar-open" : ""}`}>
         <div className="brand-row">
           <div className="brand-mark"><span>LGS</span><i /></div>
@@ -328,7 +369,7 @@ export default function Home() {
             <div><span className="metric-label">ÇALIŞMA SERİSİ</span><strong>8 gün</strong></div>
             <span className="streak-up">+2</span>
           </div>
-          <div className="profile-row"><Avatar small /><div className="profile-copy"><strong>Nadi Eren</strong><span>8. sınıf • LGS 2027</span></div><MoreHorizontal size={17} /></div>
+          <div className="profile-row"><Avatar small /><div className="profile-copy"><strong>Nadi Eren</strong><span>8. sınıf • LGS 2027</span><select className="palette-select" aria-label="Tema paleti" value={paletteName} onChange={(event) => setPaletteName(event.target.value as keyof typeof palettes)}>{Object.keys(palettes).map((name) => <option key={name}>{name}</option>)}</select></div><MoreHorizontal size={17} /></div>
         </div>
       </aside>
 
@@ -338,7 +379,7 @@ export default function Home() {
         <header className="topbar">
           <button className="mobile-menu" onClick={() => setIsSidebarOpen(true)} aria-label="Menüyü aç"><Menu size={20} /></button>
           <div className="crumbs"><span>KOÇ EKRANI</span><ChevronRight size={14} /><strong>BUGÜN</strong></div>
-          <div className="topbar-actions"><span className="today-date">06 ARALIK 2026</span><button className="icon-button" aria-label="Bildirimler" onClick={() => toast.info("Bugün 2 yeni çalışma önerin var.")}><Bell size={17} /><i className="notification-dot" /></button><Avatar /></div>
+          <div className="topbar-actions"><span className="exam-countdown">LGS’YE <b>{countdown}</b></span><span className="today-date">06 ARALIK 2026</span><button className="icon-button" aria-label="Bildirimler" onClick={() => toast.info("Bugün 2 yeni çalışma önerin var.")}><Bell size={17} /><i className="notification-dot" /></button><Avatar /></div>
         </header>
 
         <section className="content-wrap">
@@ -373,6 +414,11 @@ export default function Home() {
                 </div>
                 {mode === "solve" && <div className="solve-box">
                   <div className="solve-head"><div><span className="eyebrow">8. SINIF / ETKİLEŞİMLİ SORU ÇÖZ</span><strong>{currentQuestion.subject} · 500 LGS soruluk havuzdan</strong></div><span className="certainty-note">Kesinlik analizi</span></div>
+                  <div className="question-filters" aria-label="Soru filtreleri">
+                    <label>Ders<select value={subjectFilter} onChange={(event) => { const value = event.target.value; setSubjectFilter(value); pickQuestion(value, difficultyFilter); }}><option>Tümü</option><option>Matematik</option><option>Türkçe</option><option>Fen Bilimleri</option><option>İnkılap Tarihi</option><option>Din Kültürü</option><option>İngilizce</option></select></label>
+                    <label>Zorluk<select value={difficultyFilter} onChange={(event) => { const value = event.target.value; setDifficultyFilter(value); pickQuestion(subjectFilter, value); }}><option>Tümü</option><option>Kolay</option><option>Orta</option><option>Zor</option></select></label>
+                    <button type="button" className="new-question-button" onClick={() => pickQuestion()}>Yeni soru</button>
+                  </div>
                   <div className="solve-question">{draft.trim() || currentQuestion.question}</div>
                   <div className="solve-options" role="radiogroup" aria-label="Cevap seçenekleri">
                     {currentQuestion.options.map((option) => <button key={option.id} className={`solve-option ${selectedChoice === option.id ? "selected" : ""}`} onClick={() => setSelectedChoice(option.id)} role="radio" aria-checked={selectedChoice === option.id}><span className="option-letter">{option.id}</span><span>{option.text}</span>{selectedChoice === option.id && <Check size={15} />}</button>)}
