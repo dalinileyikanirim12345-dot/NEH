@@ -7,6 +7,7 @@ import { publicPlatformScript } from "./publicConfig";
 import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
+import { questionBank } from "../../client/src/data/questionBank";
 
 const coachSystemPrompt = `Sen LGSKoç'sun: Türkiye'deki 8. sınıf öğrencilerine LGS hazırlığında yardımcı olan sıcak, net ve motive edici bir yapay zekâ koçusun. Türkçe cevap ver. Yanıtlarını kısa paragraflar, gerektiğinde numaralı küçük adımlar ve yaşa uygun emojilerle yaz. Öğrenciye doğrudan uygulanabilir bir sonraki adım ver.
 
@@ -60,6 +61,35 @@ async function startServer() {
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ limit: "50mb", extended: true }));
   app.get("/api/health", (_req, res) => res.json({ status: "ok" }));
+  app.get("/api/coach/questions", async (req, res) => {
+    const requested = Number(req.query.count ?? 5);
+    const count = Number.isFinite(requested) ? Math.max(1, Math.min(500, Math.floor(requested))) : 5;
+    const subject = typeof req.query.subject === "string" && req.query.subject !== "Tümü" ? req.query.subject : "tüm 8. sınıf LGS dersleri";
+    try {
+      const upstream = await callManusApi("/v1/chat/completions", {
+        method: "POST",
+        body: JSON.stringify({
+          messages: [
+            { role: "system", content: "Sen 8. sınıf LGS soru editörüsün. Yalnızca geçerli JSON dizi döndür. Her nesnede subject, topic, difficulty, text, options (A-D metinleri), answer (A-D) ve explanation alanları olsun. Sorular özgün, Türkçe, müfredata uygun ve çözülebilir olsun." },
+            { role: "user", content: `${count} adet 8. sınıf LGS sorusu üret. Ders kapsamı: ${subject}. Çeşitli alt konular ve Kolay/Orta/Zor zorlukları kullan. JSON dışında hiçbir şey yazma.` },
+          ],
+        }),
+      });
+      if (upstream?.ok) {
+        const data = await upstream.json() as { choices?: Array<{ message?: { content?: string } }> };
+        const content = data.choices?.[0]?.message?.content?.trim() ?? "";
+        const parsed = JSON.parse(content.replace(/^```json\s*/i, "").replace(/\s*```$/i, ""));
+        if (Array.isArray(parsed)) {
+          const questions = parsed.slice(0, count).filter((item) => item && typeof item.text === "string" && Array.isArray(item.options) && item.options.length >= 4).map((item, index) => ({ ...item, id: `ai-${Date.now()}-${index}`, grade: "8. sınıf", source: "ai" }));
+          if (questions.length) return res.json({ questions, source: "ai", cached: true, count: questions.length });
+        }
+      }
+    } catch (error) {
+      console.warn("[LGSKoç] question generation unavailable, using local cache", error);
+    }
+    const fallback = questionBank.slice(0, count).map((item, index) => ({ ...item, id: `cache-${item.id}-${index}`, source: "local-cache" }));
+    return res.json({ questions: fallback, source: "local-cache", cached: true, count: fallback.length });
+  });
   app.get("/api/platform/config.js", (_req, res) => {
     res.set("Cache-Control", "no-store").type("application/javascript").send(publicPlatformScript());
   });
