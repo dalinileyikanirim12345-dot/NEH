@@ -37,6 +37,13 @@ function localCoachReply(message: string) {
   if (text.includes("plan")) return "Bugün için net rota: 15 dk konu tekrarı → 20 dk yeni nesil soru → 10 dk yanlış notu. Küçük ama tam odaklı bir seans! 🟢";
   if (text.includes("yanlış")) return "Yanlış analizi için her soruyu bilgi eksiği, dikkat hatası veya süre etiketiyle işaretle. En sık tekrar eden etiketten başlayalım.";
   if (text.includes("üslü") || text.includes("üs")) return "Üslü ifadelerin kısa özeti: aynı tabanlı çarpmada üsler toplanır, bölmede çıkarılır; üssün üssünde üsler çarpılır. Şimdi bir örneği birlikte çözelim mi? ✨";
+  if (text.includes("paragraf") || text.includes("türkçe")) return "Paragrafta önce soru kökünü oku, sonra metni kanıt arayarak tara. Ana düşünce için metnin tamamını kapsayan yargıyı seç; yalnızca bir ayrıntıya takılma.";
+  if (text.includes("fen") || text.includes("dna") || text.includes("basınç")) return "Fen sorularında verilenleri tabloya ayır: değişken, gözlem ve sonuç. Özellikle DNA ve basınçta kavramı ezberlemek yerine deney düzeniyle ilişkilendir.";
+  if (text.includes("inkılap") || text.includes("atatürk")) return "İnkılap sorularında olay–amaç–sonuç zincirini kur. Bir seçeneği işaretlemeden önce hangi ilke veya dönüm noktasıyla bağ kurduğunu söyle.";
+  if (text.includes("ingilizce") || text.includes("kelime")) return "İngilizce kelimeyi tek başına değil, kısa bir cümleyle öğren. Bugünün tekniği: kelimeyi gör, Türkçesini kapat, cümleyi kendi sesinle tamamla.";
+  if (text.includes("din") || text.includes("zekât") || text.includes("kader")) return "Din Kültürü sorularında kavramın tanımını ve günlük hayattaki örneğini eşleştir. Zekât zorunlu ibadet, sadaka ise gönüllü yardımdır.";
+  if (text.includes("süre") || text.includes("yetiş")) return "Süre için iki tur tekniğini kullan: ilk turda emin olduklarını çöz, ikinci turda işaretlediklerine dön. Bir soruda 2,5 dakikadan fazla kalma.";
+  if (text.includes("motivasyon") || text.includes("çalışam")) return "Motivasyonu bekleme; 10 dakikalık başlama kuralını uygula. Masaya otur, tek konu seç ve ilk soruyu çöz. Devamı çoğu zaman kendiliğinden gelir.";
   return "Bunu birlikte sadeleştirebiliriz. Önce hedefi tek cümlede netleştirelim, sonra sana LGS seviyesinde küçük ve uygulanabilir bir adım vereyim. Hazırsan başlayalım! 💪";
 }
 
@@ -60,6 +67,13 @@ async function startServer() {
   // Configure body parser with larger size limit for file uploads
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ limit: "50mb", extended: true }));
+  app.use((req, res, next) => {
+    res.setHeader("Access-Control-Allow-Origin", "*");
+    res.setHeader("Access-Control-Allow-Methods", "GET,POST,OPTIONS");
+    res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+    if (req.method === "OPTIONS") return res.sendStatus(204);
+    next();
+  });
   app.get("/api/health", (_req, res) => res.json({ status: "ok" }));
   app.get("/api/coach/questions", async (req, res) => {
     const requested = Number(req.query.count ?? 5);
