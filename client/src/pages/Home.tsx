@@ -2,6 +2,7 @@ import {
   ArrowUpRight,
   BarChart3,
   Bell,
+  Bug,
   BookOpen,
   BrainCircuit,
   Check,
@@ -34,6 +35,7 @@ import { containsOffensiveLanguage, moderationWarning } from "../lib/contentFilt
 import StudyTools from "../components/StudyTools";
 import MegaLearningHub from "../components/MegaLearningHub";
 import PageAI from "../components/PageAI";
+import ErrorResearchPanel from "../components/ErrorResearchPanel";
 
  type Mode = "text" | "voice" | "image" | "gif" | "video" | "solve";
  type Message = {
@@ -190,6 +192,7 @@ export default function Home() {
   const [showOnboarding, setShowOnboarding] = useState(() => !localStorage.getItem("oh-profile-name"));
   const [showMega, setShowMega] = useState(false);
   const [showPageAI, setShowPageAI] = useState(false);
+  const [showErrorResearch, setShowErrorResearch] = useState(false);
   const recognitionRef = useRef<any>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -380,8 +383,9 @@ export default function Home() {
               { label: "Deneme analizleri", icon: BarChart3 },
               { label: "Çalışma araçları", icon: Clock3 },
               { label: "Mega Akademi", icon: Sparkles },
+              { label: "Hata araştırma", icon: Bug },
             ].map(({ label, icon: Icon }) => (
-            <button key={label} className={`nav-item ${activeNav === label ? "active" : ""}`} onClick={() => { if (label === "Mega Akademi") setShowMega(true); setActiveNav(label); setIsSidebarOpen(false); }}>
+            <button key={label} className={`nav-item ${activeNav === label ? "active" : ""}`} onClick={() => { if (label === "Mega Akademi") setShowMega(true); if (label === "Hata araştırma") setShowErrorResearch(true); setActiveNav(label); setIsSidebarOpen(false); }}>
               <Icon size={17} /><span>{label}</span>{activeNav === label && <ChevronRight size={14} className="nav-arrow" />}
             </button>
           ))}
@@ -477,6 +481,7 @@ export default function Home() {
       </main>
       {activeNav === "Çalışma araçları" && <StudyTools onClose={() => setActiveNav("Koç ekranı")} />}
       {showMega && <MegaLearningHub onClose={() => { setShowMega(false); setActiveNav("Koç ekranı"); }} />}
+      {showErrorResearch && <ErrorResearchPanel onClose={() => { setShowErrorResearch(false); setActiveNav("Koç ekranı"); }} />}
       {showPageAI && <PageAI page={activeNav} onClose={() => setShowPageAI(false)} />}
       {showOnboarding && <div className="onboarding-overlay" role="dialog" aria-modal="true" aria-labelledby="onboarding-title"><form className="onboarding-card" onSubmit={(event) => { event.preventDefault(); const form = new FormData(event.currentTarget); const name = String(form.get("name") || "").trim(); if (!name) return; localStorage.setItem("oh-profile-name", name); localStorage.setItem("oh-profile-grade", String(form.get("grade") || "8. sınıf")); localStorage.setItem("oh-profile-goal", String(form.get("goal") || "LGS")); setProfileName(name); setShowOnboarding(false); toast.success(`Hoş geldin ${name}! Koçun artık sana isminle seslenecek.`); }}><div className="onboarding-kicker">ÖĞRENCİ HAYATI / NEH</div><h2 id="onboarding-title">Koçunu sana göre hazırlayalım</h2><p>Adını yaz; bundan sonra koçun sana “Nadi” diye değil, kendi adınla seslensin.</p><label>Adın<input name="name" autoFocus defaultValue={profileName} placeholder="Örn. Eren" maxLength={40} required /></label><label>Sınıfın<select name="grade" defaultValue="8. sınıf"><option>8. sınıf</option></select></label><label>Hedefin<select name="goal" defaultValue="LGS"><option>LGS</option><option>Netlerini artırmak</option><option>Düzenli çalışmak</option></select></label><button className="onboarding-submit" type="submit">Koçumu başlat</button><small>Bilgilerin bu cihazda saklanır; istediğinde tarayıcı verilerini sıfırlayabilirsin.</small></form></div>}
     </div>
