@@ -1,0 +1,13 @@
+NEH Öğrenci Hayatı — Güncel ZIP
+
+1. ZIP'i çıkarın.
+2. index.html dosyasını açın.
+3. Giriş/kayıt cihazın içinde tutulur; Firebase veya hesap sunucusu yoktur.
+4. Koç sayfasında mesaj yazıp Gönder'e basın.
+5. Koç bağlantısını kontrol etmek için Hata Araştırma > Koçu test et düğmesine basın.
+
+İnternet açıkken koç, yayınlanan HTTPS koç servisine istek gönderir. Servis yanıt vermezse uygulama yerel koç yedeğine otomatik geçer; sorular ve profil yine çalışır.
+
+Not: ZIP içindeki dosyaları doğrudan file:// ile açmak normaldir. Tarayıcı güvenlik politikası uzak AI isteğini engellerse aynı klasörü basit bir yerel web sunucusuyla açın (örnek: Python kuruluysa `python3 -m http.server 8080`) ve http://localhost:8080 adresine gidin.
+
+Güncel sürüm: 7 Aralık 2026
