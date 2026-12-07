@@ -460,11 +460,11 @@ h1 em { color: var(--cyan); }
 .question-filters select { min-width: 128px; padding: 8px 10px; color: var(--text); border: 1px solid rgba(177,220,230,.17); border-radius: 8px; background: rgba(7,16,22,.76); font: inherit; font-size: 12px; text-transform: none; }
 .new-question-button { padding: 9px 11px; color: #071016; border: 0; border-radius: 8px; background: var(--blue); font: inherit; font-size: 11px; font-weight: 800; cursor: pointer; }
 .certainty-note { flex: 0 0 auto; padding: 5px 8px; color: var(--lime); border: 1px solid rgba(182,239,114,.22); border-radius: 999px; background: rgba(182,239,114,.07); font: 8px var(--font-mono); }
-.solve-question { padding: 12px 13px; color: #dcf2f0; border: 1px solid rgba(177,220,230,.12); border-radius: 10px; background: rgba(7,16,22,.6); font-size: 13px; line-height: 1.5; }
+ .solve-question { padding: 20px 22px; color: #18212b; border: 1px solid #d8d0bd; border-radius: 3px; background: #fffdf6; box-shadow: 0 6px 18px rgba(0,0,0,.18); font-family: Georgia, "Times New Roman", serif; font-size: 19px; line-height: 1.7; letter-spacing: .01em; }
 .solve-options { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; margin-top: 10px; }
-.solve-option { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 10px; color: #a9c2c6; text-align: left; border: 1px solid rgba(177,220,230,.14); border-radius: 10px; background: rgba(7,16,22,.62); font-size: 11px; transition: .16s ease; }
-.solve-option:hover, .solve-option.selected { color: var(--text); border-color: rgba(99,230,226,.55); background: rgba(99,230,226,.12); transform: translateY(-1px); }
-.option-letter { display: grid; place-items: center; width: 24px; height: 24px; flex: 0 0 24px; color: var(--cyan); border: 1px solid rgba(99,230,226,.28); border-radius: 7px; font: 700 10px var(--font-mono); }
+ .solve-option { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 12px; color: #26313c; text-align: left; border: 1px solid #d8d0bd; border-radius: 3px; background: #fffdf6; font-family: Georgia, "Times New Roman", serif; font-size: 14px; line-height: 1.45; transition: .16s ease; }
+ .solve-option:hover, .solve-option.selected { color: #18212b; border-color: var(--accent-primary); background: #eef8ee; transform: translateY(-1px); }
+ .option-letter { display: grid; place-items: center; width: 27px; height: 27px; flex: 0 0 27px; color: #344b3c; border: 1px solid #9db79e; border-radius: 50%; font: 700 12px Georgia, serif; }
 .solve-option.selected .option-letter { color: #071016; background: var(--cyan); }
 .solve-option svg { margin-left: auto; flex: 0 0 auto; color: var(--lime); }
 .solve-hint { margin: 10px 2px 0; color: #75949a; font: 9px/1.5 var(--font-mono); }

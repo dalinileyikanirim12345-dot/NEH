@@ -78,6 +78,12 @@ const quickActions = [
   { label: "Çalışma planı", prompt: "Bugün 45 dakikam var, bana gerçekçi bir çalışma planı çıkar.", icon: Target },
 ];
 
+const studentQuestionText = (value: string) => value
+  .replace(/\^0/g, "⁰").replace(/\^1/g, "¹").replace(/\^2/g, "²").replace(/\^3/g, "³")
+  .replace(/\^4/g, "⁴").replace(/\^5/g, "⁵").replace(/\^6/g, "⁶").replace(/\^7/g, "⁷")
+  .replace(/\^8/g, "⁸").replace(/\^9/g, "⁹").replace(/sqrt\(([^)]+)\)/gi, "√$1")
+  .replace(/\bEBOB\b/g, "En Büyük Ortak Bölen");
+
 const initialMessages: Message[] = [
   {
     id: "welcome",
@@ -456,9 +462,9 @@ export default function Home() {
                     <label>Zorluk<select value={difficultyFilter} onChange={(event) => { const value = event.target.value; setDifficultyFilter(value); pickQuestion(subjectFilter, topicFilter, value); }}><option>Tümü</option><option>Kolay</option><option>Orta</option><option>Zor</option></select></label>
                     <button type="button" className="new-question-button" onClick={() => pickQuestion()}>Yeni soru</button>
                   </div>
-                  <div className="solve-question">{draft.trim() || currentQuestion.question}</div>
+                  <div className="solve-question">{studentQuestionText(draft.trim() || currentQuestion.question)}</div>
                   <div className="solve-options" role="radiogroup" aria-label="Cevap seçenekleri">
-                    {currentQuestion.options.map((option) => <button key={option.id} className={`solve-option ${selectedChoice === option.id ? "selected" : ""}`} onClick={() => setSelectedChoice(option.id)} role="radio" aria-checked={selectedChoice === option.id}><span className="option-letter">{option.id}</span><span>{option.text}</span>{selectedChoice === option.id && <Check size={15} />}</button>)}
+                    {currentQuestion.options.map((option) => <button key={option.id} className={`solve-option ${selectedChoice === option.id ? "selected" : ""}`} onClick={() => setSelectedChoice(option.id)} role="radio" aria-checked={selectedChoice === option.id}><span className="option-letter">{option.id}</span><span>{studentQuestionText(option.text)}</span>{selectedChoice === option.id && <Check size={15} />}</button>)}
                   </div>
                   <p className="solve-hint">Koç; cevabın doğru/yanlış olmasının yanında çözüm mantığını, eksik adımı ve ne kadar emin olunabileceğini açıklayacak.</p>
                 </div>}

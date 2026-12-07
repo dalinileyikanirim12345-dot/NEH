@@ -18,6 +18,9 @@ jobs:
       - name: Install desktop dependencies
         working-directory: packaging/desktop
         run: npm ci
+      - name: Embed standalone application
+        shell: bash
+        run: cp ogrenci-hayati-lgs.html packaging/desktop/ogrenci-hayati-lgs.html
       - name: Build portable EXE
         working-directory: packaging/desktop
         run: npm run dist:win -- --x64
