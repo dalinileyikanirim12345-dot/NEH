@@ -39,8 +39,12 @@ function localCoachReply(message: string) {
     if (selected === "A") return "**Değerlendirme: Doğru** ✅\n\n**Senin seçimin:** A — Üsler toplanır.\n\n**Mantık:** Aynı tabanlı üslü ifadeler çarpılırken taban korunur, üsler toplanır: aᵐ · aⁿ = aᵐ⁺ⁿ.\n\n**Diğerleri:** B tabanları toplar, C bölme kuralıdır, D ise bu işlem için geçerli değildir.\n\n**Kesinlik:** Kesin — soru ve seçenekler yeterli, kural doğrudan uygulanıyor.";
     return `**Değerlendirme: Yanlış** ✗\n\n**Senin seçimin:** ${selected}\n\nBu soruda doğru seçenek **A: Üsler toplanır**. Aynı tabanlı çarpımda taban korunur ve üsler toplanır: aᵐ · aⁿ = aᵐ⁺ⁿ.\n\n**Kesinlik:** Kesin — soru ve seçenekler yeterli, kural doğrudan uygulanıyor. İstersen seçtiğin seçeneği neden düşündüğünü yaz; mantık hatasını birlikte bulalım.`;
   }
+  if (/\bbenim cevabım\b|\bdoğru mu\b|\bcevabım\s*[abcd]\b/i.test(message)) {
+    return "Bunu kesin kontrol edebilmem için sorunun tam metnini ve A, B, C, D şıklarını gönder. Sadece seçtiğin harfle doğru/yanlış diyemem.";
+  }
   if (text.includes("mini test")) return "Mini test için net plan: 5 soru, her soruya en fazla 2 dakika. Cevaplarını A/B/C/D olarak gönder; her birini nedenleriyle kontrol edeceğim.";
   if (text.includes("plan")) return "Bugünün planı: 10 dakika konu özeti, 20 dakika seçtiğin üniteden soru, 5 dakika yanlış nedeni. İlk adım olarak şimdi tek bir ünite seç.";
+  if (/\b\d+\s*dakika\b/.test(text) || text.includes("vaktim var") || text.includes("zamanım var")) return "Vaktin kısıtlıysa üç adım yap: 5 dakika kural tekrarı, 20 dakika seçtiğin konudan soru, 5 dakika yanlış nedeni. Hangi dersi çalışacağını yaz; planı ona göre daraltayım.";
   if (text.includes("yanlış")) return "Yanlışını üç başlıktan biriyle işaretle: bilgi eksiği, işlem/dikkat hatası veya süre. Sonra aynı kazanımdan bir soru daha çöz; sadece doğru sayısına bakma.";
   if (text.includes("üslü") || text.includes("üs")) return "Üslü ifadelerde aynı tabanlı çarpımda üsler toplanır: 2² · 2³ = 2⁵. Şimdi 3² · 3⁴ işlemini yap ve sonucu 3⁶ biçiminde yaz.";
   if (text.includes("paragraf") || text.includes("türkçe")) return "Paragrafta önce soru kökünü oku, sonra metinde kanıtı bul. Ana düşünce sorusunda metnin tamamını kapsayan seçeneği seç; tek ayrıntıyı anlatanı ele.";
