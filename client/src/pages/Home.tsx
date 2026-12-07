@@ -111,16 +111,18 @@ const fallbackReply = (input: string, mode: Mode) => {
   if (mode === "gif") return "GIF Mağazası'ndan seçtiğin kart gönderildi! 🎉 3 saniye nefes al, sonra ritme geri dönüyoruz.";
   if (mode === "video") return "AI ders anlatım videon hazır! 🎬 Aşağıdaki oynatıcıdan MP4 videoyu, altındaki oynatıcıdan ayrı MP3 anlatım sesini dinleyebilirsin.";
   if (mode === "solve") return "Cevabını değerlendirdim. ✅ Doğru cevabı, neden doğru olduğunu ve diğer seçeneklerin neden elendiğini birlikte inceleyelim. Emin olmadığım bir noktayı kesinmiş gibi söylemem; kesinlik düzeyini ayrıca belirtirim.";
-  if (normalized.includes("mini test")) return "Harika seçim! ⚡ İlk tur: 5 soru, 7 dakika. Her cevaptan sonra nedenini birlikte kontrol edeceğiz. Hazırsan 1. soruyu açıyorum.";
-  if (normalized.includes("plan")) return "Bugün için net rota: 15 dk konu tekrarı → 20 dk yeni nesil soru → 10 dk yanlış notu. Küçük ama tam odaklı bir seans! 🟢";
-  if (normalized.includes("yanlış")) return "Yanlış analizi için her soruyu üç etiketten biriyle işaretle: bilgi eksiği, dikkat hatası, süre. Önce en çok tekrar eden etikete odaklanalım.";
-  if (normalized.includes("üslü") || normalized.includes("üs")) return "Üslü ifadelerin kısa özeti: taban aynıysa çarpmada üsler toplanır, bölmede çıkarılır; üssün üssünde üsler çarpılır. Şimdi bir örneği beraber çözelim mi? ✨";
+  if (normalized.includes("mini test")) return "Mini test rotası: 5 soru, her soruya en fazla 2 dakika. Cevaplarını A/B/C/D olarak gönder; her birinin nedenini tek tek kontrol edeceğim.";
+  if (normalized.includes("plan")) return "Bugünün planı: 10 dakika konu özeti → 20 dakika seçtiğin üniteden soru → 5 dakika yanlış nedeni. Önce tek bir ünite seçelim.";
+  if (normalized.includes("yanlış")) return "Yanlışını bilgi eksiği, dikkat/işlem hatası veya süre diye etiketle. Sonra aynı kazanımdan bir soru daha çöz; yalnızca doğru sayısını artırmaya çalışma.";
+  if (normalized.includes("üslü") || normalized.includes("üs")) return "Üslü ifadelerde aynı tabanlı çarpımda üsler toplanır: 2² · 2³ = 2⁵. Şimdi 3² · 3⁴ işlemini yap ve sonucu 3⁶ olarak yaz.";
+  if (normalized.includes("paragraf") || normalized.includes("türkçe")) return "Paragrafta önce soru kökünü oku, sonra metinde kanıtı bul. Ana düşüncede metnin tamamını kapsayan seçeneği seç; tek ayrıntıyı anlatanı ele.";
+  if (normalized.includes("fen") || normalized.includes("dna") || normalized.includes("basınç")) return "Fen sorusunda verilen ve isteneni ayır. Basınçta ilişki kuvvet ÷ yüzey alanıdır; kuvvet aynı kalırken alan büyürse basınç azalır.";
+  if (/\bbenim cevabım\b|\bdoğru mu\b|\bcevabım [abcd]\b/i.test(normalized)) return "Bunu kesin kontrol edebilmem için sorunun tam metnini ve A, B, C, D şıklarını gönder. Sadece seçtiğin harfle doğru/yanlış diyemem.";
   if (mode === "image") return "Çalışma kartını hazırladım! 🧩 Bunu 60 saniye incele, sonra karttaki düğümleri kendi cümlenle anlat.";
   const variants = [
-    "Bunu birlikte sadeleştirebiliriz. Önce hedefi tek cümlede netleştirelim, sonra sana LGS seviyesinde küçük bir adım vereyim. Hazırsan başlayalım! 💪",
-    "Takıldığın noktayı görünür yapalım: bildiğin kısmı yaz, ben eksik adımı bulup kısa bir deneme önereyim. 🧠",
-    "Bugün tek bir küçük kazanım seçelim. 10 dakika konu özeti, ardından bir örnek ve hemen kontrol sorusu. ✨",
-    "Hızlanmadan önce netleşelim. Konuyu kendi cümlenle anlat; koçun en çok karışan yeri ayıklayıp rotayı yenileyecek. 🌱",
+    "Bu mesaj tek başına çözüm için yeterli değil. Ders, konu ve takıldığın cümleyi yaz; sana doğrudan o noktayı açıklayayım.",
+    "Soruyu veya yaptığın işlemi aynen gönder. Önce verdiğini, sonra isteneni ayırıp birlikte kontrol edeceğiz.",
+    "Konu adı görünmüyor. Matematik, Türkçe, Fen veya başka bir LGS dersi yaz; kısa bir örnekle başlayalım.",
   ];
   const signature = [...input].reduce((total, character) => total + character.charCodeAt(0), 0);
   return variants[signature % variants.length];

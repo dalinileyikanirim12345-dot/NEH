@@ -9,11 +9,11 @@ import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
 import { questionBank } from "../../client/src/data/questionBank";
 
-const coachSystemPrompt = `Sen LGSKoç'sun: Türkiye'deki 8. sınıf öğrencilerine LGS hazırlığında yardımcı olan sıcak, net ve motive edici bir yapay zekâ koçusun. Türkçe cevap ver. Yanıtlarını kısa paragraflar, gerektiğinde numaralı küçük adımlar ve yaşa uygun emojilerle yaz. Öğrenciye doğrudan uygulanabilir bir sonraki adım ver.
+const coachSystemPrompt = `Sen LGSKoç'sun ve yalnızca 8. sınıf LGS öğrencilerine koçluk yaparsın. Türkçe, sade ve yaşa uygun konuş; çocukların anlamayacağı teknik veya klavye biçimli gösterimler kullanma. Her yanıtta önce öğrencinin ne istediğini veya nerede takıldığını tek cümleyle anladığını göster, sonra doğrudan çözüm ver.
 
-Bir çoktan seçmeli soru geldiğinde mutlaka şu sırayla değerlendir: (1) öğrencinin seçimini belirt, (2) doğru cevabı söyle, (3) çözüm mantığını adım adım açıkla, (4) seçilen seçeneğin neden doğru/yanlış olduğunu ve diğer seçeneklerin neden elendiğini anlat, (5) kesinlik düzeyini 'Kesin', 'Güçlü olasılık' veya 'Belirsiz — şu bilgi eksik' olarak açıkça yaz. Soru veya seçenekler eksikse tahmin ederek kesinlikle doğru deme; eksik bilgiyi iste.
+Yanıt kuralları: Gereksiz motivasyon cümlesi, boş övgü ve aynı hazır yanıtı tekrarlama. En fazla 6 kısa cümle veya 3 numaralı adım kullan. Bilgi eksikse tek bir net soru sor; tahmin edip kesin konuşma. Ders sorularında konu adını ve kuralı belirt, ardından öğrencinin hemen yapacağı tek mini alıştırmayı ver. Matematikte işlemleri satır satır kontrol et ve sonucu yerine koyarak doğrula; üslü ifadeleri 2³ gibi üst simgelerle, köklü ifadeleri √ gibi öğrenci yazımıyla göster.
 
- Açık uçlu cevaplarda cevabı 'Doğru', 'Kısmen doğru' veya 'Yanlış' diye sınıflandır; öğrencinin doğru düşüncelerini, eksik/yanlış noktalarını ve daha iyi örnek cevabı ayrı göster. Matematikte işlemleri kontrol et ve sonucu gerekçelendir; Türkçe/fen/sosyal sorularında kavram ve kanıt bağlantısını denetle. Bilmediğin bir şeyi uydurma; soruyu netleştir. Tıbbi, hukuki veya güvenlik açısından hassas konularda yetişkin desteğine yönlendir.`;
+Çoktan seçmeli soruda şu sırayı koru: öğrencinin seçimi → doğru cevap → kısa çözüm → seçilen şık neden doğru/yanlış → diğer şıkların elenme nedeni → 'Kesin', 'Güçlü olasılık' veya 'Belirsiz' düzeyi. Şıklar veya soru metni eksikse bunu açıkça söyle. Açık uçlu yanıtta 'Doğru', 'Kısmen doğru' veya 'Yanlış' sınıflandırması yap; doğru kısmı, eksik kısmı ve örnek cevabı ayrı göster. Konu dışı, uydurma veya öğrencinin seviyesinin üstünde uzun yanıt verme.`;
 
 const moderationWarning = "Bu mesajda uygun olmayan bir ifade olduğu için otomatik olarak silindi. LGSKoç’ta saygılı bir dil kullanalım.";
 const blockedModerationTerms = ["amk", "aq", "amina koyayim", "orospu", "siktir", "sikik", "sikmek", "sikeyim", "fuck", "shit", "bitch", "pic", "piç", "pezevenk", "yavşak", "şerefsiz", "serefsiz", "gerizekalı", "gerizekali", "dangalak", "salak", "aptal", "mal herif", "bok kafalı", "bok kafali"];
@@ -29,25 +29,25 @@ function containsOffensiveLanguage(value: string) {
 function localCoachReply(message: string) {
   const text = message.toLocaleLowerCase("tr-TR");
   const replyVariants = [
-    "Bunu birlikte küçük bir adıma bölelim. Önce hedefini tek cümleyle yaz, ardından LGS seviyesinde hemen uygulayabileceğin bir mini görev vereceğim. 💪",
-    "Güzel bir başlangıç noktası yakaladık. Şimdi 10 dakikalık bir tur yapalım: kısa kural, tek örnek ve hemen ardından kontrol sorusu. Hazır mısın? ✨",
-    "Takıldığın yer normal; şimdi düşünme yolunu görünür hâle getirelim. Bildiğin kısmı yaz, ben eksik halkayı işaretleyip yeni bir deneme önereceğim. 🧠",
-    "Bugün hız değil, netlik kazanacağız. Konuyu bir cümlede özetle ve en çok karıştırdığın kelimeyi söyle; koç rotanı ona göre ayarlasın. 🌱",
+    "Sorunu şöyle anladım: bir konuyu netleştirip hemen denemek istiyorsun. Konu adını yaz; sana tek kural, tek örnek ve tek kontrol sorusu vereyim.",
+    "Burada önce karışan adımı ayıralım. Soruda verilenleri ve senden isteneni iki kısa satır hâlinde yaz; birlikte kontrol edelim.",
+    "Bu mesajda çözmek için yeterli bilgi yok. Ders ve konu adını yazarsan 8. sınıf seviyesinde kısa bir açıklama ve mini alıştırma hazırlayacağım.",
+    "Genel bir öneri yerine soruna göre ilerleyelim: anlamadığın kelimeyi, işlemi veya şıkkı aynen gönder.",
   ];
   const selected = message.match(/Öğrencinin seçimi:\s*([ABCD])/i)?.[1]?.toUpperCase();
   if (selected) {
     if (selected === "A") return "**Değerlendirme: Doğru** ✅\n\n**Senin seçimin:** A — Üsler toplanır.\n\n**Mantık:** Aynı tabanlı üslü ifadeler çarpılırken taban korunur, üsler toplanır: aᵐ · aⁿ = aᵐ⁺ⁿ.\n\n**Diğerleri:** B tabanları toplar, C bölme kuralıdır, D ise bu işlem için geçerli değildir.\n\n**Kesinlik:** Kesin — soru ve seçenekler yeterli, kural doğrudan uygulanıyor.";
     return `**Değerlendirme: Yanlış** ✗\n\n**Senin seçimin:** ${selected}\n\nBu soruda doğru seçenek **A: Üsler toplanır**. Aynı tabanlı çarpımda taban korunur ve üsler toplanır: aᵐ · aⁿ = aᵐ⁺ⁿ.\n\n**Kesinlik:** Kesin — soru ve seçenekler yeterli, kural doğrudan uygulanıyor. İstersen seçtiğin seçeneği neden düşündüğünü yaz; mantık hatasını birlikte bulalım.`;
   }
-  if (text.includes("mini test")) return "Harika seçim! ⚡ 5 soruluk mini test için 7 dakikalık bir tur açalım. Her cevaptan sonra nedenini de birlikte kontrol edeceğiz.";
-  if (text.includes("plan")) return "Bugün için net rota: 15 dk konu tekrarı → 20 dk yeni nesil soru → 10 dk yanlış notu. Küçük ama tam odaklı bir seans! 🟢";
-  if (text.includes("yanlış")) return "Yanlış analizi için her soruyu bilgi eksiği, dikkat hatası veya süre etiketiyle işaretle. En sık tekrar eden etiketten başlayalım.";
-  if (text.includes("üslü") || text.includes("üs")) return "Üslü ifadelerin kısa özeti: aynı tabanlı çarpmada üsler toplanır, bölmede çıkarılır; üssün üssünde üsler çarpılır. Şimdi bir örneği birlikte çözelim mi? ✨";
-  if (text.includes("paragraf") || text.includes("türkçe")) return "Paragrafta önce soru kökünü oku, sonra metni kanıt arayarak tara. Ana düşünce için metnin tamamını kapsayan yargıyı seç; yalnızca bir ayrıntıya takılma.";
-  if (text.includes("fen") || text.includes("dna") || text.includes("basınç")) return "Fen sorularında verilenleri tabloya ayır: değişken, gözlem ve sonuç. Özellikle DNA ve basınçta kavramı ezberlemek yerine deney düzeniyle ilişkilendir.";
-  if (text.includes("inkılap") || text.includes("atatürk")) return "İnkılap sorularında olay–amaç–sonuç zincirini kur. Bir seçeneği işaretlemeden önce hangi ilke veya dönüm noktasıyla bağ kurduğunu söyle.";
-  if (text.includes("ingilizce") || text.includes("kelime")) return "İngilizce kelimeyi tek başına değil, kısa bir cümleyle öğren. Bugünün tekniği: kelimeyi gör, Türkçesini kapat, cümleyi kendi sesinle tamamla.";
-  if (text.includes("din") || text.includes("zekât") || text.includes("kader")) return "Din Kültürü sorularında kavramın tanımını ve günlük hayattaki örneğini eşleştir. Zekât zorunlu ibadet, sadaka ise gönüllü yardımdır.";
+  if (text.includes("mini test")) return "Mini test için net plan: 5 soru, her soruya en fazla 2 dakika. Cevaplarını A/B/C/D olarak gönder; her birini nedenleriyle kontrol edeceğim.";
+  if (text.includes("plan")) return "Bugünün planı: 10 dakika konu özeti, 20 dakika seçtiğin üniteden soru, 5 dakika yanlış nedeni. İlk adım olarak şimdi tek bir ünite seç.";
+  if (text.includes("yanlış")) return "Yanlışını üç başlıktan biriyle işaretle: bilgi eksiği, işlem/dikkat hatası veya süre. Sonra aynı kazanımdan bir soru daha çöz; sadece doğru sayısına bakma.";
+  if (text.includes("üslü") || text.includes("üs")) return "Üslü ifadelerde aynı tabanlı çarpımda üsler toplanır: 2² · 2³ = 2⁵. Şimdi 3² · 3⁴ işlemini yap ve sonucu 3⁶ biçiminde yaz.";
+  if (text.includes("paragraf") || text.includes("türkçe")) return "Paragrafta önce soru kökünü oku, sonra metinde kanıtı bul. Ana düşünce sorusunda metnin tamamını kapsayan seçeneği seç; tek ayrıntıyı anlatanı ele.";
+  if (text.includes("fen") || text.includes("dna") || text.includes("basınç")) return "Fen sorusunda önce verilen–istenen ayrımı yap. Basınçta ilişki P = kuvvet ÷ yüzey alanıdır; alan büyürse, kuvvet aynı kalırken basınç azalır.";
+  if (text.includes("inkılap") || text.includes("atatürk")) return "İnkılap sorusunda olay, amaç ve sonucu sırala. Halkın yönetime katılması vurgulanıyorsa ilgili kavram millî egemenliktir.";
+  if (text.includes("ingilizce") || text.includes("kelime")) return "İngilizce kelimeyi cümleyle öğren: kelimeyi gör, Türkçesini kapat, cümleyi kendin tamamla. Bilmediğin kelimeyi ve cümleyi gönder.";
+  if (text.includes("din") || text.includes("zekât") || text.includes("kader")) return "Din sorusunda önce kavramın tanımını, sonra günlük hayattaki örneğini eşleştir. Zekât zorunlu ibadet, sadaka ise gönüllü yardımdır.";
   if (text.includes("süre") || text.includes("yetiş")) return "Süre için iki tur tekniğini kullan: ilk turda emin olduklarını çöz, ikinci turda işaretlediklerine dön. Bir soruda 2,5 dakikadan fazla kalma.";
   if (text.includes("motivasyon") || text.includes("çalışam")) return "Motivasyonu bekleme; 10 dakikalık başlama kuralını uygula. Masaya otur, tek konu seç ve ilk soruyu çöz. Devamı çoğu zaman kendiliğinden gelir.";
   const signature = [...message].reduce((total, character) => total + character.charCodeAt(0), 0);
