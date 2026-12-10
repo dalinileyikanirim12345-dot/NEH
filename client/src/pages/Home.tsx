@@ -12,6 +12,7 @@ import {
   Image as ImageIcon,
   LayoutDashboard,
   ListChecks,
+  LogOut,
   Menu,
   Mic,
   MoreHorizontal,
@@ -30,9 +31,13 @@ import {
 import { Streamdown } from "streamdown";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { toast } from "sonner";
-import { questionBank, type Question } from "../data/questionBank";
+import type { Question } from "../data/questionBank";
 import { containsOffensiveLanguage, moderationWarning } from "../lib/contentFilter";
+import { publicAsset } from "../lib/assets";
+import { generateLocalQuestion, getLocalAiState, localAiSupported, localChat, subscribeLocalAi } from "../lib/localAi";
+import { useAuth } from "../contexts/AuthContext";
 import StudyTools from "../components/StudyTools";
+import StudentPanels from "../components/StudentPanels";
 import MegaLearningHub from "../components/MegaLearningHub";
 import PageAI from "../components/PageAI";
 import ErrorResearchPanel from "../components/ErrorResearchPanel";
@@ -61,14 +66,14 @@ const modes: Array<{ id: Mode; label: string; icon: typeof Send }> = [
 ];
 
 const gifCatalog = [
-  { id: "laugh", title: "Kahkaha", label: "HAHA TAM BENLİK", tone: "yellow", tags: "kahkaha gülmek komik", src: "/gifs/laughing-cat.gif" },
-  { id: "clap", title: "Alkışlayan kedi", label: "İŞTE BU", tone: "blue", tags: "alkış aferin bravo kedi", src: "/gifs/clapping-cat.gif" },
-  { id: "win", title: "Tebrikler", label: "BİR SORU DAHA", tone: "green", tags: "tebrik başarı kutlama", src: "/gifs/congratulations.gif" },
-  { id: "break", title: "Mola", label: "NEFES AL", tone: "blue", tags: "mola dinlen nefes", src: "/gifs/thinking.gif" },
-  { id: "thinking", title: "Düşünüyorum", label: "BİR SANİYE", tone: "red", tags: "düşünmek bekle hmm", src: "/gifs/thinking.gif" },
-  { id: "fire", title: "Alev", label: "ÇOK İYİ GİDİYOR", tone: "red", tags: "alev harika gaz motivasyon", src: "/gifs/congratulations.gif" },
-  { id: "hello", title: "Selam", label: "SELAMM", tone: "green", tags: "selam merhaba hello", src: "/gifs/laughing-cat.gif" },
-  { id: "streak", title: "Seri", label: "8 GÜN TAMAM", tone: "yellow", tags: "seri devam et gün", src: "/gifs/congratulations.gif" },
+  { id: "laugh", title: "Kahkaha", label: "HAHA TAM BENLİK", tone: "yellow", tags: "kahkaha gülmek komik", src: publicAsset("gifs/laughing-cat.gif") },
+  { id: "clap", title: "Alkışlayan kedi", label: "İŞTE BU", tone: "blue", tags: "alkış aferin bravo kedi", src: publicAsset("gifs/clapping-cat.gif") },
+  { id: "win", title: "Tebrikler", label: "BİR SORU DAHA", tone: "green", tags: "tebrik başarı kutlama", src: publicAsset("gifs/congratulations.gif") },
+  { id: "break", title: "Mola", label: "NEFES AL", tone: "blue", tags: "mola dinlen nefes", src: publicAsset("gifs/thinking.gif") },
+  { id: "thinking", title: "Düşünüyorum", label: "BİR SANİYE", tone: "red", tags: "düşünmek bekle hmm", src: publicAsset("gifs/thinking.gif") },
+  { id: "fire", title: "Alev", label: "ÇOK İYİ GİDİYOR", tone: "red", tags: "alev harika gaz motivasyon", src: publicAsset("gifs/congratulations.gif") },
+  { id: "hello", title: "Selam", label: "SELAMM", tone: "green", tags: "selam merhaba hello", src: publicAsset("gifs/laughing-cat.gif") },
+  { id: "streak", title: "Seri", label: "8 GÜN TAMAM", tone: "yellow", tags: "seri devam et gün", src: publicAsset("gifs/congratulations.gif") },
 ];
 
 const quickActions = [
@@ -88,23 +93,41 @@ const initialMessages: Message[] = [
   {
     id: "welcome",
     role: "coach",
-    text: "Selam Nadi! 👋 Bugünkü enerjin nasıl? İstersen önce 5 dakikalık bir ısınma sorusuyla başlayalım, istersen zorlandığın konuyu birlikte açalım.",
-    time: "09:41",
-  },
-  {
-    id: "focus",
-    role: "student",
-    text: "Üslü ifadelerde takılıyorum. Kısa bir tekrar yapabilir miyiz?",
-    time: "09:42",
-  },
-  {
-    id: "coach-focus",
-    role: "coach",
-    text: "Tabii! 🧠 Önce ana fikri cebimize koyalım: aynı tabanlı ifadelerde çarpma yaparken üsler toplanır. Şimdi mini bir örnekle pekiştirelim. Hazırsan ilk soruyu gönderiyorum.",
-    time: "09:42",
-    asset: "image",
+    text: "Merhaba! Bir LGS konusu, çözdüğün soru veya bugünkü çalışma planın hakkında bana yazabilirsin.",
+    time: "şimdi",
   },
 ];
+
+const topicCatalog: Record<string, string[]> = {
+  Matematik: ["Üslü ifadeler", "Kareköklü ifadeler", "Çarpanlar ve katlar", "Cebirsel ifadeler", "Doğrusal denklemler", "Eşitsizlikler", "Olasılık", "Geometrik cisimler"],
+  Türkçe: ["Paragrafta anlam", "Fiilimsiler", "Cümlede anlam", "Yazım kuralları", "Noktalama işaretleri", "Sözel mantık"],
+  "Fen Bilimleri": ["Mevsimler ve iklim", "DNA ve genetik kod", "Basınç", "Madde ve endüstri", "Basit makineler", "Enerji dönüşümleri"],
+  "İnkılap Tarihi": ["Bir kahraman doğuyor", "Millî uyanış", "Millî bir destan", "Atatürkçülük", "Demokratikleşme"],
+  "Din Kültürü": ["Kader ve kaza", "Zekât ve sadaka", "Din ve hayat", "Hz. Muhammed'in örnekliği"],
+  İngilizce: ["Friendship", "Teen Life", "In the Kitchen", "On the Phone", "The Internet", "Adventures"],
+};
+
+function localDateKey(date = new Date()) {
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+}
+
+function readDailyGoal() {
+  try {
+    const saved = JSON.parse(localStorage.getItem("neh-student-goals") || "{}");
+    return Number.isFinite(Number(saved.dailyQuestions)) && Number(saved.dailyQuestions) > 0 ? Number(saved.dailyQuestions) : 120;
+  } catch {
+    return 120;
+  }
+}
+
+function readDailyQuestionCount() {
+  try {
+    const saved = JSON.parse(localStorage.getItem("neh-daily-question-progress") || "{}");
+    return saved.date === localDateKey() ? Math.max(0, Number(saved.count) || 0) : 0;
+  } catch {
+    return 0;
+  }
+}
 
 const fallbackReply = (input: string, mode: Mode) => {
   const normalized = input.toLocaleLowerCase("tr-TR");
@@ -132,6 +155,10 @@ function getTime() {
   return new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit" }).format(new Date());
 }
 
+function getTodayLabel() {
+  return new Intl.DateTimeFormat("tr-TR", { day: "2-digit", month: "long", year: "numeric" }).format(new Date()).toLocaleUpperCase("tr-TR");
+}
+
 const palettes = {
   "Zümrüt & Okyanus": ["#059669", "#0284c7"],
   "Enerjik Gün Batımı": ["#ea580c", "#e11d48"],
@@ -153,7 +180,7 @@ function StudyCard({ kind, imageUrl, gifId, videoUrl }: { kind: "image" | "gif" 
   }
 
   if (kind === "video") {
-    return <div className="video-card"><video className="generated-video" controls playsInline preload="metadata" src={videoUrl ?? "/videos/uslu-ifadeler-ders.mp4"} aria-label="LGSKoç tarafından üretilen AI ders anlatım videosu" /><div><span className="eyebrow">AI DERS ANLATIMI</span><strong>Gerçek MP4 video hazır</strong><p>8. sınıf Üslü İfadeler konusu; GIF değil, AI anlatımlı ders videosu.</p></div></div>;
+    return <div className="video-card"><video className="generated-video" controls playsInline preload="metadata" src={videoUrl ?? publicAsset("videos/uslu-ifadeler-ders.mp4")} aria-label="LGSKoç ders anlatım videosu" /><div><span className="eyebrow">DERS VİDEOSU</span><strong>Üslü ifadeler</strong><p>Örnek konu videosu; kullanıcı isteğine göre yeni video üretmez.</p></div></div>;
   }
 
   if (imageUrl) {
@@ -181,6 +208,7 @@ function Avatar({ small = false }: { small?: boolean }) {
 }
 
 export default function Home() {
+  const { user, logout } = useAuth();
   const [messages, setMessages] = useState<Message[]>(initialMessages);
   const [draft, setDraft] = useState("");
   const [mode, setMode] = useState<Mode>("text");
@@ -192,7 +220,11 @@ export default function Home() {
   const [selectedGif, setSelectedGif] = useState(gifCatalog[0].id);
   const [gifSearch, setGifSearch] = useState("");
   const [selectedChoice, setSelectedChoice] = useState<string | null>(null);
-  const [currentQuestion, setCurrentQuestion] = useState<Question>(questionBank[0]);
+  const [currentQuestion, setCurrentQuestion] = useState<Question | null>(null);
+  const [isQuestionLoading, setIsQuestionLoading] = useState(false);
+  const [aiState, setAiState] = useState(getLocalAiState);
+  const [dailyGoal, setDailyGoal] = useState(readDailyGoal);
+  const [questionsSolved, setQuestionsSolved] = useState(readDailyQuestionCount);
   const [subjectFilter, setSubjectFilter] = useState("Tümü");
   const [topicFilter, setTopicFilter] = useState("Tümü");
   const [difficultyFilter, setDifficultyFilter] = useState("Tümü");
@@ -204,13 +236,23 @@ export default function Home() {
   const [showPageAI, setShowPageAI] = useState(false);
   const [showErrorResearch, setShowErrorResearch] = useState(false);
   const [showFinal20, setShowFinal20] = useState(false);
+  const [studentPanel, setStudentPanel] = useState<"Hedefim" | "Deneme analizleri" | null>(null);
   const recognitionRef = useRef<any>(null);
   const endRef = useRef<HTMLDivElement>(null);
-  const availableTopics = Array.from(new Set(questionBank.filter((question) => subjectFilter === "Tümü" || question.subject === subjectFilter).map((question) => question.topic))).sort((a, b) => a.localeCompare(b, "tr"));
+  const availableTopics = (subjectFilter === "Tümü" ? Object.values(topicCatalog).flat() : topicCatalog[subjectFilter] ?? []).sort((a, b) => a.localeCompare(b, "tr"));
+  const dailyProgress = Math.min(100, Math.round((questionsSolved / dailyGoal) * 100));
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, isSending]);
+
+  useEffect(() => subscribeLocalAi(setAiState), []);
+
+  useEffect(() => {
+    const updateGoal = () => setDailyGoal(readDailyGoal());
+    window.addEventListener("neh-goals-updated", updateGoal);
+    return () => window.removeEventListener("neh-goals-updated", updateGoal);
+  }, []);
 
   useEffect(() => {
     localStorage.setItem("lgskoc-palette", paletteName);
@@ -246,10 +288,18 @@ export default function Home() {
     window.speechSynthesis.speak(utterance);
   };
 
-  const pickQuestion = (subject = subjectFilter, topic = topicFilter, difficulty = difficultyFilter) => {
-    const pool = questionBank.filter((question) => (subject === "Tümü" || question.subject === subject) && (topic === "Tümü" || question.topic === topic) && (difficulty === "Tümü" || question.difficulty === difficulty));
-    setCurrentQuestion(pool[Math.floor(Math.random() * pool.length)] ?? questionBank[0]);
+  const pickQuestion = async (subject = subjectFilter, topic = topicFilter, difficulty = difficultyFilter) => {
+    setIsQuestionLoading(true);
+    setCurrentQuestion(null);
     setSelectedChoice(null);
+    try {
+      const question = await generateLocalQuestion(subject === "Tümü" ? "LGS derslerinden bir ders" : subject, topic === "Tümü" ? "müfredata uygun bir ünite" : topic, difficulty === "Tümü" ? "Orta" : difficulty) as Question;
+      setCurrentQuestion(question);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "AI soru servisine ulaşılamadı.");
+    } finally {
+      setIsQuestionLoading(false);
+    }
   };
 
   const sendMessage = async (providedText?: string) => {
@@ -257,11 +307,15 @@ export default function Home() {
       toast.info("Önce GIF Mağazası'ndan bir kart seç.");
       return;
     }
+    if (mode === "solve" && !currentQuestion) {
+      toast.info("Önce AI'dan yeni bir soru iste.");
+      return;
+    }
     const quizDisplayText = mode === "solve"
-      ? `${draft.trim() || currentQuestion.question}\n\nŞıklar:\n${currentQuestion.options.map((option) => `${option.id}) ${option.text}`).join("\n")}\n\nÖğrencinin seçimi: ${selectedChoice ?? "Henüz seçilmedi"}`
+      ? `${draft.trim() || currentQuestion!.question}\n\nŞıklar:\n${currentQuestion!.options.map((option) => `${option.id}) ${option.text}`).join("\n")}\n\nÖğrencinin seçimi: ${selectedChoice ?? "Henüz seçilmedi"}`
       : "";
     const quizText = mode === "solve"
-      ? `${quizDisplayText}\n\nGizli cevap anahtarı: ${currentQuestion.answer}\nBeklenen çözüm mantığı: ${currentQuestion.explanation}\nBu çoktan seçmeli soruyu değerlendir: seçimin doğru mu, mantığı doğru mu, eksik/yanlış nokta var mı? Doğru cevabı ve kesinlik düzeyini açıkça yaz.`
+      ? `${quizDisplayText}\n\nGizli cevap anahtarı: ${currentQuestion!.answer}\nBeklenen çözüm mantığı: ${currentQuestion!.explanation}\nBu çoktan seçmeli soruyu değerlendir: seçimin doğru mu, mantığı doğru mu, eksik/yanlış nokta var mı? Doğru cevabı ve kesinlik düzeyini açıkça yaz.`
       : "";
     const text = (providedText ?? (mode === "gif" ? `GIF gönder: ${gifCatalog.find((item) => item.id === selectedGif)?.title ?? "motivasyon"}` : mode === "solve" ? quizText : draft)).trim();
     if (!text || isSending) return;
@@ -274,59 +328,38 @@ export default function Home() {
     const studentMessage: Message = { id: crypto.randomUUID(), role: "student", text: mode === "solve" ? quizDisplayText : text, time: getTime() };
     setMessages((current) => [...current, studentMessage]);
     setDraft("");
-    if (sentMode === "solve") pickQuestion();
+    if (sentMode === "solve") void pickQuestion();
     setIsSending(true);
 
     try {
-      let reply = fallbackReply(text, sentMode);
-      let imageUrl: string | undefined;
+      let reply = "";
       if (sentMode === "image") {
-        const imageResponse = await fetch("/api/coach/image", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ prompt: text }),
-        });
-        if (imageResponse.ok) {
-          const imageData = await imageResponse.json();
-          imageUrl = imageData.url || undefined;
-        }
-      } else if (sentMode !== "gif" && sentMode !== "video") {
-        const chatResponse = await fetch("/api/coach/chat", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            message: text,
-            history: messages.slice(-8).map(({ role, text: content }) => ({ role: role === "coach" ? "assistant" : "user", content })),
-          }),
-        });
-        if (chatResponse.status === 422) {
-          const moderation = await chatResponse.json().catch(() => ({ error: moderationWarning }));
-          setMessages((current) => current.filter((message) => message.id !== studentMessage.id));
-          toast.warning(moderation.error || moderationWarning, { duration: 5000 });
-          return;
-        }
-        if (chatResponse.ok) {
-          const data = await chatResponse.json();
-          if (data.reply) reply = data.reply;
-        }
+        throw new Error("Bu sürümde sohbet ve soru üretimi cihazında çalışır. Yerel görsel modeli uygulamaya ekli olmadığı için görsel üretimi kapalıdır.");
+      } else if (sentMode === "gif" || sentMode === "video") {
+        reply = fallbackReply(text, sentMode);
+      } else {
+        reply = await localChat(text, messages.slice(-8).map(({ role, text: content }) => ({ role: role === "coach" ? "assistant" as const : "user" as const, content })));
       }
       const coachMessage: Message = {
         id: crypto.randomUUID(),
         role: "coach",
-        text: imageUrl ? "İstediğin görsel çalışma kartı hazır! 🧩" : reply,
+        text: reply,
         time: getTime(),
-        asset: sentMode === "gif" ? "gif" : sentMode === "video" ? "video" : sentMode === "image" ? "image" : undefined,
-        imageUrl,
+        asset: sentMode === "gif" ? "gif" : sentMode === "video" ? "video" : undefined,
         gifId: sentMode === "gif" ? selectedGif : undefined,
-        videoUrl: sentMode === "video" ? "/videos/uslu-ifadeler-ders.mp4" : undefined,
-        audioUrl: sentMode === "video" ? "/audio/uslu-ifadeler-ders.mp3" : sentMode === "voice" ? "/audio/lgskoc-demo.wav" : undefined,
+        videoUrl: sentMode === "video" ? publicAsset("videos/uslu-ifadeler-ders.mp4") : undefined,
+        audioUrl: sentMode === "video" ? publicAsset("audio/uslu-ifadeler-ders.mp3") : sentMode === "voice" ? publicAsset("audio/lgskoc-demo.wav") : undefined,
       };
       setMessages((current) => [...current, coachMessage]);
+      if (sentMode === "solve") {
+        const nextCount = readDailyQuestionCount() + 1;
+        localStorage.setItem("neh-daily-question-progress", JSON.stringify({ date: localDateKey(), count: nextCount }));
+        setQuestionsSolved(nextCount);
+      }
       if (sentMode === "voice") window.setTimeout(() => speak(reply, coachMessage.id), 180);
-    } catch {
-      const coachMessage: Message = { id: crypto.randomUUID(), role: "coach", text: fallbackReply(text, sentMode), time: getTime(), asset: sentMode === "gif" ? "gif" : sentMode === "video" ? "video" : sentMode === "image" ? "image" : undefined, gifId: sentMode === "gif" ? selectedGif : undefined, audioUrl: sentMode === "video" ? "/audio/uslu-ifadeler-ders.mp3" : sentMode === "voice" ? "/audio/lgskoc-demo.wav" : undefined, videoUrl: sentMode === "video" ? "/videos/uslu-ifadeler-ders.mp4" : undefined };
-      setMessages((current) => [...current, coachMessage]);
-      toast.info("Koç bağlantısı yenilenirken yerel çalışma modu kullanılıyor.");
+    } catch (error) {
+      setMessages((current) => current.filter((message) => message.id !== studentMessage.id));
+      toast.error(error instanceof Error ? error.message : "AI servisine ulaşılamadı.");
     } finally {
       setIsSending(false);
     }
@@ -364,7 +397,7 @@ export default function Home() {
 
   const selectMode = (nextMode: Mode) => {
     setMode(nextMode);
-    if (nextMode === "solve") pickQuestion();
+    if (nextMode === "solve") void pickQuestion();
     const labels: Record<Mode, string> = { text: "Yazılı koç modu açıldı.", voice: "Sesli koç modu açıldı.", image: "Görsel üretim modu açıldı.", gif: "GIF Mağazası açıldı; hazır bir GIF seç.", video: "Video üretim modu açıldı.", solve: "Soru çözme modu açıldı; bir şık seç ve nedenini birlikte inceleyelim." };
     toast.success(labels[nextMode]);
   };
@@ -381,11 +414,11 @@ export default function Home() {
     <div className="app-shell" style={{ "--accent-primary": palettes[paletteName][0], "--accent-secondary": palettes[paletteName][1] } as CSSProperties}>
       <aside className={`sidebar ${isSidebarOpen ? "sidebar-open" : ""}`}>
         <div className="brand-row">
-          <img className="neh-logo" src="/ogrenci-hayati-ana-logo.png" alt="Öğrenci Hayatı LGS — by NEH" />
+          <img className="neh-logo" src={publicAsset("ogrenci-hayati-ana-logo.png")} alt="Öğrenci Hayatı LGS — by NEH" />
           <button className="mobile-close" onClick={() => setIsSidebarOpen(false)} aria-label="Menüyü kapat"><X size={18} /></button>
         </div>
         <div className="brand-subtitle">8. SINIF • LGS ÇALIŞMA ALANI <span>NEH</span></div>
-        <div className="status-pill"><span className="status-dot" /> AI AKTİF <small>•</small> 7/24 HAZIR</div>
+        <div className={`status-pill ${aiState === "ready" ? "ai-ready" : "ai-offline"}`} aria-live="polite"><span className="status-dot" /> {aiState === "ready" ? "YEREL AI HAZIR" : aiState === "loading" ? "YEREL MODEL YÜKLENİYOR" : localAiSupported() ? "YEREL AI • İLK KULLANIMDA MODEL İNDİRİLİR" : "BU CİHAZDA WEBGPU GEREKLİ"}</div>
 
         <nav className="main-nav" aria-label="Ana menü">
           <div className="nav-caption">ÇALIŞMA ALANI</div>
@@ -398,7 +431,7 @@ export default function Home() {
               { label: "Hata araştırma", icon: Bug },
               { label: "20 kapanış özelliği", icon: Check },
             ].map(({ label, icon: Icon }) => (
-            <button key={label} className={`nav-item ${activeNav === label ? "active" : ""}`} onClick={() => { if (label === "Mega Akademi") setShowMega(true); if (label === "Hata araştırma") setShowErrorResearch(true); if (label === "20 kapanış özelliği") setShowFinal20(true); setActiveNav(label); setIsSidebarOpen(false); }}>
+            <button key={label} className={`nav-item ${activeNav === label ? "active" : ""}`} onClick={() => { if (label === "Hedefim" || label === "Deneme analizleri") setStudentPanel(label); if (label === "Mega Akademi") setShowMega(true); if (label === "Hata araştırma") setShowErrorResearch(true); if (label === "20 kapanış özelliği") setShowFinal20(true); setActiveNav(label); setIsSidebarOpen(false); }}>
               <Icon size={17} /><span>{label}</span>{activeNav === label && <ChevronRight size={14} className="nav-arrow" />}
             </button>
           ))}
@@ -423,7 +456,7 @@ export default function Home() {
         <header className="topbar">
           <button className="mobile-menu" onClick={() => setIsSidebarOpen(true)} aria-label="Menüyü aç"><Menu size={20} /></button>
           <div className="crumbs"><span>KOÇ EKRANI</span><ChevronRight size={14} /><strong>BUGÜN</strong></div>
-          <div className="topbar-actions"><span className="exam-countdown">LGS’YE <b>{countdown}</b></span><span className="today-date">06 ARALIK 2026</span><button className="icon-button" aria-label="Sayfa AI yardımcısı" onClick={() => setShowPageAI((value) => !value)}><Sparkles size={17} /><i className="notification-dot" /></button><button className="icon-button" aria-label="Bildirimler" onClick={() => toast.info("Bugün 2 yeni çalışma önerin var.")}><Bell size={17} /><i className="notification-dot" /></button><Avatar /></div>
+          <div className="topbar-actions"><span className="exam-countdown">LGS’YE <b>{countdown}</b></span><span className="today-date">{getTodayLabel()}</span><button className="icon-button" aria-label="Sayfa AI yardımcısı" onClick={() => setShowPageAI((value) => !value)}><Sparkles size={17} /><i className="notification-dot" /></button><button className="icon-button" aria-label="Bildirimler" onClick={() => toast.info("Bugün 2 yeni çalışma önerin var.")}><Bell size={17} /><i className="notification-dot" /></button><button className="icon-button auth-logout" onClick={() => { void logout().catch(() => toast.error("Oturum kapatılamadı.")); }} aria-label="Oturumu kapat" title={user?.email ?? "Oturumu kapat"}><LogOut size={16} /></button><Avatar /></div>
         </header>
 
         <section className="content-wrap">
@@ -433,7 +466,7 @@ export default function Home() {
           </div>
 
           <div className="stats-row">
-            <div className="stat-card stat-red"><div className="stat-icon"><Target size={17} /></div><div><span className="metric-label">BUGÜNÜN HEDEFİ</span><strong>62 <small>/ 100 soru</small></strong><div className="stat-progress"><span style={{ width: "62%" }} /></div></div><b>%62</b></div>
+            <div className="stat-card stat-red"><div className="stat-icon"><Target size={17} /></div><div><span className="metric-label">BUGÜNÜN HEDEFİ</span><strong>{questionsSolved} <small>/ {dailyGoal} soru</small></strong><div className="stat-progress"><span style={{ width: `${dailyProgress}%` }} /></div></div><b>%{dailyProgress}</b></div>
             <div className="stat-card stat-blue"><div className="stat-icon"><Clock3 size={17} /></div><div><span className="metric-label">ODAK SÜRESİ</span><strong>48 <small>/ 60 dakika</small></strong><div className="stat-progress"><span style={{ width: "80%" }} /></div></div><b>%80</b></div>
             <div className="stat-card stat-green"><div className="stat-icon"><Check size={17} /></div><div><span className="metric-label">TAMAMLANAN GÖREV</span><strong>4 <small>/ 5 görev</small></strong><div className="stat-progress"><span style={{ width: "80%" }} /></div></div><b>%80</b></div>
           </div>
@@ -442,7 +475,7 @@ export default function Home() {
             <section className="chat-panel">
               <div className="panel-head"><div className="panel-title"><div className="coach-avatar"><Sparkles size={17} /></div><div><div className="eyebrow">LGSKOÇ / CANLI SOHBET</div><h2>Çalışma arkadaşın burada <span className="live-pulse" /></h2></div></div><button className="more-button" aria-label="Sohbet seçenekleri"><MoreHorizontal size={19} /></button></div>
               <div className="chat-feed">
-                <div className="day-divider"><span>BUGÜN, 06 ARALIK</span></div>
+                <div className="day-divider"><span>BUGÜN, {getTodayLabel()}</span></div>
                 {messages.map((message) => (
                   <div key={message.id} className={`message-row ${message.role === "student" ? "student-row" : ""}`}>
                     {message.role === "coach" ? <div className="coach-mini"><Sparkles size={14} /></div> : <Avatar small />}
@@ -457,17 +490,17 @@ export default function Home() {
                   {modes.map(({ id, label, icon: Icon }) => <button key={id} className={`mode-tab ${mode === id ? `mode-${id} active` : ""}`} onClick={() => selectMode(id)} role="tab" aria-selected={mode === id}><Icon size={14} />{label}</button>)}
                 </div>
                 {mode === "solve" && <div className="solve-box">
-                  <div className="solve-head"><div><span className="eyebrow">8. SINIF / ETKİLEŞİMLİ SORU ÇÖZ</span><strong>{currentQuestion.subject} · {currentQuestion.topic} · 500 farklı LGS sorusu</strong></div><span className="certainty-note">Kesinlik analizi</span></div>
+                  <div className="solve-head"><div><span className="eyebrow">8. SINIF / ETKİLEŞİMLİ SORU ÇÖZ</span><strong>{currentQuestion ? `${currentQuestion.subject} · ${currentQuestion.topic} · cihaz-içi AI sorusu` : "Cihazında çalışan AI ile özgün soru"}</strong></div><span className="certainty-note">Kesinlik analizi</span></div>
                   <div className="question-filters" aria-label="Soru filtreleri">
-                    <label>Ders<select value={subjectFilter} onChange={(event) => { const value = event.target.value; setSubjectFilter(value); setTopicFilter("Tümü"); pickQuestion(value, "Tümü", difficultyFilter); }}><option>Tümü</option><option>Matematik</option><option>Türkçe</option><option>Fen Bilimleri</option><option>İnkılap Tarihi</option><option>Din Kültürü</option><option>İngilizce</option></select></label>
-                    <label>Ünite<select value={availableTopics.includes(topicFilter) ? topicFilter : "Tümü"} onChange={(event) => { const value = event.target.value; setTopicFilter(value); pickQuestion(subjectFilter, value, difficultyFilter); }}><option>Tümü</option>{availableTopics.map((topic) => <option key={topic}>{topic}</option>)}</select></label>
-                    <label>Zorluk<select value={difficultyFilter} onChange={(event) => { const value = event.target.value; setDifficultyFilter(value); pickQuestion(subjectFilter, topicFilter, value); }}><option>Tümü</option><option>Kolay</option><option>Orta</option><option>Zor</option></select></label>
-                    <button type="button" className="new-question-button" onClick={() => pickQuestion()}>Yeni soru</button>
+                    <label>Ders<select value={subjectFilter} onChange={(event) => { const value = event.target.value; setSubjectFilter(value); setTopicFilter("Tümü"); void pickQuestion(value, "Tümü", difficultyFilter); }}><option>Tümü</option><option>Matematik</option><option>Türkçe</option><option>Fen Bilimleri</option><option>İnkılap Tarihi</option><option>Din Kültürü</option><option>İngilizce</option></select></label>
+                    <label>Ünite<select value={availableTopics.includes(topicFilter) ? topicFilter : "Tümü"} onChange={(event) => { const value = event.target.value; setTopicFilter(value); void pickQuestion(subjectFilter, value, difficultyFilter); }}><option>Tümü</option>{availableTopics.map((topic) => <option key={topic}>{topic}</option>)}</select></label>
+                    <label>Zorluk<select value={difficultyFilter} onChange={(event) => { const value = event.target.value; setDifficultyFilter(value); void pickQuestion(subjectFilter, topicFilter, value); }}><option>Tümü</option><option>Kolay</option><option>Orta</option><option>Zor</option></select></label>
+                    <button type="button" className="new-question-button" disabled={isQuestionLoading} onClick={() => { void pickQuestion(); }}>{isQuestionLoading ? "Soru hazırlanıyor…" : "Yeni soru"}</button>
                   </div>
-                  <div className="solve-question">{studentQuestionText(draft.trim() || currentQuestion.question)}</div>
-                  <div className="solve-options" role="radiogroup" aria-label="Cevap seçenekleri">
+                  <div className="solve-question">{isQuestionLoading ? "Yerel model soru hazırlıyor… İlk kullanımda yaklaşık 344 MB indirilir." : currentQuestion ? studentQuestionText(draft.trim() || currentQuestion.question) : "Yeni soru düğmesine basınca yerel AI soru üretir. İlk kullanımda yaklaşık 344 MB model indirilir; sonrasında model cihazdan çalışır."}</div>
+                  {currentQuestion && <div className="solve-options" role="radiogroup" aria-label="Cevap seçenekleri">
                     {currentQuestion.options.map((option) => <button key={option.id} className={`solve-option ${selectedChoice === option.id ? "selected" : ""}`} onClick={() => setSelectedChoice(option.id)} role="radio" aria-checked={selectedChoice === option.id}><span className="option-letter">{option.id}</span><span>{studentQuestionText(option.text)}</span>{selectedChoice === option.id && <Check size={15} />}</button>)}
-                  </div>
+                  </div>}
                   <p className="solve-hint">Koç; cevabın doğru/yanlış olmasının yanında çözüm mantığını, eksik adımı ve ne kadar emin olunabileceğini açıklayacak.</p>
                 </div>}
                 {mode === "gif" && <div className="gif-store"><div className="gif-store-head"><div><span className="eyebrow">GIF MAĞAZASI</span><strong>Mesaj GIF'i ara ve seç</strong></div><span className="gif-store-note">WhatsApp / SMS tarzı • hazır GIF</span></div><div className="gif-search-wrap"><Search size={14} /><input value={gifSearch} onChange={(event) => setGifSearch(event.target.value)} placeholder="GIF ara: kahkaha, alkış, tebrik…" aria-label="GIF ara" /></div><div className="gif-store-grid">{visibleGifs.map((gif) => <button key={gif.id} className={`gif-store-card gif-${gif.tone} ${selectedGif === gif.id ? "selected" : ""}`} onClick={() => setSelectedGif(gif.id)}><img className="gif-thumb" src={gif.src} alt="" /><span><b>{gif.title}</b><small>{gif.label}</small></span>{selectedGif === gif.id && <Check size={14} />}</button>)}{visibleGifs.length === 0 && <div className="gif-empty">Bu aramada GIF bulunamadı. “alkış” veya “kahkaha” dene.</div>}</div></div>}
@@ -491,9 +524,10 @@ export default function Home() {
 
               <div className="quick-section"><div className="quick-section-head"><div><div className="section-kicker"><span /> HIZLI GÖREVLER</div><h2>Bir sonraki adımı seç</h2></div><span className="quick-caption">tek tıkla hazır komut</span></div><div className="quick-grid">{quickActions.map(({ label, prompt, icon: Icon }) => <button key={label} className="quick-card" onClick={() => handleQuickAction(prompt)}><div className="quick-icon"><Icon size={17} /></div><span>{label}</span><ArrowUpRight size={15} /></button>)}</div></div>
         </section>
-        <footer className="footer-note"><span>öğrenci hayatı, yanında. <span className="neon-green">Birlikte daha net.</span></span><span>NEH <span className="footer-separator">/</span> 8. sınıf LGS çalışma alanı</span></footer>
+        <footer className="footer-note"><span>öğrenci hayatı, yanında. <span className="neon-green">Birlikte daha net.</span></span><span>NEH <span className="footer-separator">/</span> 8. sınıf LGS çalışma alanı</span><a className="release-note" href="https://github.com/dalinileyikanirim12345-dot/NEH/releases/latest" target="_blank" rel="noreferrer">Daha iyi bir deneyim için GitHub’daki EXE ve APK sürümlerini deneyebilirsiniz.</a></footer>
       </main>
       {activeNav === "Çalışma araçları" && <StudyTools onClose={() => setActiveNav("Koç ekranı")} />}
+      {studentPanel && <StudentPanels page={studentPanel} onClose={() => { setStudentPanel(null); setActiveNav("Koç ekranı"); }} />}
       {showMega && <MegaLearningHub onClose={() => { setShowMega(false); setActiveNav("Koç ekranı"); }} />}
       {showErrorResearch && <ErrorResearchPanel onClose={() => { setShowErrorResearch(false); setActiveNav("Koç ekranı"); }} />}
       {showFinal20 && <Final20Panel onClose={() => { setShowFinal20(false); setActiveNav("Koç ekranı"); }} onPrompt={(prompt) => { setShowFinal20(false); setActiveNav("Koç ekranı"); handleQuickAction(prompt); }} />}

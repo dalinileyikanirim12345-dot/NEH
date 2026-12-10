@@ -557,3 +557,32 @@ h1 em { color: var(--cyan); }
 .accessibility-large .final20-card-head strong,.accessibility-large .final20-body { font-size:13px; }
 @media(max-width:900px){.final20-grid{grid-template-columns:repeat(3,minmax(0,1fr));}}
 @media(max-width:650px){.final20-panel{width:calc(100vw - 16px);max-height:94vh}.final20-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding-left:11px;padding-right:11px}.final20-card{min-height:122px;padding:10px}.final20-card-head strong{font-size:10px}.final20-journal{margin-left:11px;margin-right:11px}}
+
+/* Hedeflerim ve deneme analizleri */
+.student-panel { width: min(760px, 100%); }
+.student-panel-intro { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; padding: 13px; color: var(--cyan, #63e6e2); border: 1px solid rgba(99,230,226,.18); border-radius: 10px; background: rgba(99,230,226,.045); }
+.student-panel-intro > div { display: grid; gap: 4px; }
+.student-panel-intro strong { color: #edf8f7; font-size: 13px; }
+.student-panel-intro span { color: #82979a; font-size: 11px; }
+.student-goal-form, .exam-entry { display: grid; gap: 13px; }
+.student-goal-form > label, .exam-date-label { display: grid; gap: 6px; color: #b9c8cb; font-size: 12px; }
+.student-goal-form input, .exam-date-label input, .exam-score-row input { min-width: 0; padding: 9px 10px; color: #eff8f7; border: 1px solid rgba(177,220,230,.18); border-radius: 8px; background: #09131a; }
+.student-goal-form input:focus, .exam-date-label input:focus, .exam-score-row input:focus { outline: 2px solid rgba(99,230,226,.35); border-color: #63e6e2; }
+.student-save-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 39px; padding: 9px 14px; color: #071016; border-radius: 8px; background: var(--accent-primary, #2563eb); font-size: 12px; font-weight: 700; }
+.exam-analytics { display: grid; gap: 22px; }
+.exam-entry { padding: 15px; border: 1px solid rgba(177,220,230,.13); border-radius: 12px; background: rgba(8,13,18,.55); }
+.exam-score-grid { display: grid; gap: 7px; }
+.exam-score-row { display: grid; grid-template-columns: minmax(110px,1fr) 88px 88px 66px; align-items: center; gap: 8px; padding: 7px 9px; border-bottom: 1px solid rgba(177,220,230,.08); }
+.exam-score-row > strong { color: #dcebea; font-size: 11px; }
+.exam-score-row label { display: grid; gap: 4px; color: #7e9398; font-size: 9px; }
+.exam-score-row input { width: 100%; padding: 6px; }
+.exam-score-row > span { color: #b6ef72; font: 10px var(--font-mono); text-align: right; }
+.exam-history h3 { display: flex; justify-content: space-between; color: #eaf4f4; font-size: 14px; }
+.exam-history h3 span { color: #7c9196; font: 10px var(--font-mono); }
+.exam-history-item { position: relative; margin-top: 8px; padding: 12px 38px 12px 12px; border: 1px solid rgba(177,220,230,.12); border-radius: 9px; background: rgba(8,13,18,.45); }
+.exam-history-item > div { display: flex; justify-content: space-between; gap: 10px; color: #92a6a9; font-size: 11px; }
+.exam-history-item strong { color: #b6ef72; font: 700 12px var(--font-mono); }
+.exam-history-item p { margin: 8px 0 0; color: #82979a; font-size: 10px; line-height: 1.6; }
+.exam-history-item > button { position: absolute; top: 10px; right: 10px; display: grid; place-items: center; width: 24px; height: 24px; color: #87999c; border-radius: 6px; background: rgba(177,220,230,.07); }
+.student-empty { color: #82979a; font-size: 12px; }
+@media (max-width: 560px) { .exam-entry { padding: 10px; }.exam-score-row { grid-template-columns: minmax(82px,1fr) 62px 62px 51px; gap: 5px; padding-inline: 3px; }.exam-score-row > strong { font-size: 9px; }.exam-score-row > span { font-size: 8px; }.student-panel { padding: 16px; } }

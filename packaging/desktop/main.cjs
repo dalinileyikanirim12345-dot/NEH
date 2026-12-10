@@ -9,7 +9,7 @@ function createWindow() {
     webPreferences: { contextIsolation: true, sandbox: true }
   });
   // Uygulamanın tamamı EXE içine gömülüdür; başlangıçta web sitesine yönlendirme yoktur.
-  win.loadFile(path.join(__dirname, 'ogrenci-hayati-lgs.html'));
+  win.loadFile(path.join(__dirname, 'app-dist', 'index.html'));
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('http')) shell.openExternal(url);
     return { action: 'deny' };

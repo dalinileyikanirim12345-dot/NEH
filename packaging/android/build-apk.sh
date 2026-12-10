@@ -1,15 +1,19 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-SDK="${ANDROID_SDK_ROOT:-/opt/android-sdk}"
-AAPT2="${AAPT2:-/usr/lib/android-sdk/build-tools/debian/aapt2}"
+SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/opt/android-sdk}}"
 BT="$SDK/build-tools/34.0.0"
+AAPT2="${AAPT2:-$BT/aapt2}"
 PLATFORM="$SDK/platforms/android-34/android.jar"
 OUT="$ROOT/dist/android"
 WORK="$OUT/work"
 rm -rf "$WORK" "$OUT/ogrenci-hayati-debug.apk" "$OUT/ogrenci-hayati-unsigned.apk" "$ROOT/ogrenci-hayati-debug.apk"
 mkdir -p "$WORK/classes" "$WORK/dex" "$WORK/res" "$WORK/assets" "$OUT"
-cp "$ROOT/ogrenci-hayati-lgs.html" "$WORK/assets/index.html"
+if [ ! -f "$ROOT/dist/public/index.html" ]; then
+  echo "Önce VITE_BASE_PATH=./ pnpm build:static çalıştırılmalı." >&2
+  exit 1
+fi
+cp -R "$ROOT/dist/public/." "$WORK/assets/"
 "$AAPT2" compile --dir "$ROOT/packaging/android/res" -o "$WORK/res.zip"
 "$AAPT2" link --auto-add-overlay --min-sdk-version 23 --target-sdk-version 34 --version-code 2 --version-name 1.1.0 \
   -I "$PLATFORM" --manifest "$ROOT/packaging/android/AndroidManifest.xml" \

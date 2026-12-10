@@ -10,7 +10,7 @@
   "build": {
     "appId": "com.neh.ogrencihayati",
     "productName": "öğrenci hayatı",
-    "files": ["main.cjs", "package.json", "ogrenci-hayati-lgs.html"],
+    "files": ["main.cjs", "package.json", "app-dist/**/*"],
     "win": { "target": [{ "target": "portable", "arch": ["x64"] }] },
     "portable": { "artifactName": "ogrenci-hayati-setup.exe" },
     "directories": { "output": "../../dist/desktop" }
