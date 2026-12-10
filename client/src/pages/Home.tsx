@@ -37,6 +37,7 @@ import { OFFLINE_PACK_SIZE, getOfflineQuestion, hasOfflineQuestionPack, saveOffl
 import { containsOffensiveLanguage, moderationWarning } from "../lib/contentFilter";
 import { publicAsset } from "../lib/assets";
 import { generateLocalQuestion, getLocalAiState, localAiSupported, localChat, subscribeLocalAi } from "../lib/localAi";
+import { isWebDistribution } from "../lib/platform";
 import { useAuth } from "../contexts/AuthContext";
 import StudyTools from "../components/StudyTools";
 import StudentPanels from "../components/StudentPanels";
@@ -577,7 +578,20 @@ export default function Home() {
 
               <div className="quick-section"><div className="quick-section-head"><div><div className="section-kicker"><span /> HIZLI GÖREVLER</div><h2>Bir sonraki adımı seç</h2></div><span className="quick-caption">tek tıkla hazır komut</span></div><div className="quick-grid">{quickActions.map(({ label, prompt, icon: Icon }) => <button key={label} className="quick-card" onClick={() => handleQuickAction(prompt)}><div className="quick-icon"><Icon size={17} /></div><span>{label}</span><ArrowUpRight size={15} /></button>)}</div></div>
         </section>
-        <footer className="footer-note"><span>öğrenci hayatı, yanında. <span className="neon-green">Birlikte daha net.</span></span><span>NEH <span className="footer-separator">/</span> 8. sınıf LGS çalışma alanı</span><a className="release-note" href="https://github.com/dalinileyikanirim12345-dot/NEH/releases/latest" target="_blank" rel="noreferrer">Daha iyi bir deneyim için bu linkten GitHub’dan APK veya EXE versiyonunu deneyebilirsiniz.</a></footer>
+        {isWebDistribution() && <section className="platform-promo" aria-labelledby="platform-promo-title">
+          <div className="platform-promo-copy">
+            <span className="platform-download-kicker">WEB SÜRÜMÜ / PAKETLİ UYGULAMA SEÇENEKLERİ</span>
+            <h2 id="platform-promo-title">Daha kapsamlı deneyim için APK veya EXE’yi deneyin.</h2>
+            <p>Bu web sürümü hafif ve kolay erişilebilir temel çalışma alanıdır; paketli Android ve Windows sürümleri yerel AI modeli ile çevrimdışı içerikleri uygulamaya dahil eder. Webde bazı özellikler bağlantı ve tarayıcı desteğine bağlı olarak daha sınırlı çalışabilir.</p>
+          </div>
+          <div className="platform-promo-actions">
+            <a href="https://github.com/dalinileyikanirim12345-dot/NEH/releases/latest/download/ogrenci-hayati-debug.apk" target="_blank" rel="noopener noreferrer">Android APK indir <ArrowUpRight size={15} /></a>
+            <a href="https://github.com/dalinileyikanirim12345-dot/NEH/releases/latest/download/ogrenci-hayati-setup.exe" target="_blank" rel="noopener noreferrer">Windows EXE indir <ArrowUpRight size={15} /></a>
+            <a href="https://github.com/dalinileyikanirim12345-dot/NEH/releases/latest/download/ogrenci-hayati-lgs-mega-max.zip" target="_blank" rel="noopener noreferrer">Tam ZIP paketini indir <ArrowUpRight size={15} /></a>
+            <a className="platform-promo-release" href="https://github.com/dalinileyikanirim12345-dot/NEH/releases/latest" target="_blank" rel="noopener noreferrer">GitHub sürümleri ve ayrıntılı notlar <ArrowUpRight size={15} /></a>
+          </div>
+        </section>}
+        <footer className="footer-note"><span>öğrenci hayatı, yanında. <span className="neon-green">Birlikte daha net.</span></span><span>NEH <span className="footer-separator">/</span> 8. sınıf LGS çalışma alanı</span></footer>
       </main>
       {activeNav === "Çalışma araçları" && <StudyTools onClose={() => setActiveNav("Koç ekranı")} />}
       {studentPanel && <StudentPanels page={studentPanel} onClose={() => { setStudentPanel(null); setActiveNav("Koç ekranı"); }} />}

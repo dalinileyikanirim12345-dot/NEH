@@ -3,6 +3,7 @@ import { createUserWithEmailAndPassword, GoogleAuthProvider, RecaptchaVerifier, 
 import { ArrowRight, BookOpenCheck, Check, Eye, EyeOff, KeyRound, LockKeyhole, Mail, Phone, ShieldCheck, Sparkles, UserRound } from "lucide-react";
 import { auth } from "@/lib/firebase";
 import { useAuth } from "@/contexts/AuthContext";
+import { isWebDistribution } from "../lib/platform";
 
 type AuthMode = "login" | "signup";
 
@@ -305,6 +306,16 @@ export default function AuthGate({ children }: { children: ReactNode }) {
         <button type="button" className="auth-offline-guest" onClick={enterOfflineGuest}>Hesapsız, cihazda çevrimdışı devam et</button>
         <p className="auth-offline-note">200 hazır soru ve yerel çalışma araçları açılır. Misafir ilerlemesi bu cihazda kalır; Firebase hesabına eşitlenmez.</p>
         <div className="auth-security"><ShieldCheck size={16} /><span>Şifren uygulamada saklanmaz.<br /><small>Oturum doğrulaması Firebase tarafından yapılır.</small></span></div>
+        {isWebDistribution() && <div className="platform-download-card">
+          <span className="platform-download-kicker">WEB SÜRÜMÜ / DAHA HAFİF DENEYİM</span>
+          <p>Bu site temel çalışma alanıdır; paketli Android ve Windows sürümleri yerel AI modeli ve çevrimdışı kaynaklarla daha kapsamlı bir deneyim sunar. Webde bazı özellikler internet bağlantısına ve tarayıcı desteğine bağlı olabilir.</p>
+          <div className="platform-download-links">
+            <a href="https://github.com/dalinileyikanirim12345-dot/NEH/releases/latest/download/ogrenci-hayati-debug.apk" target="_blank" rel="noopener noreferrer">Android APK indir</a>
+            <a href="https://github.com/dalinileyikanirim12345-dot/NEH/releases/latest/download/ogrenci-hayati-setup.exe" target="_blank" rel="noopener noreferrer">Windows EXE indir</a>
+            <a href="https://github.com/dalinileyikanirim12345-dot/NEH/releases/latest/download/ogrenci-hayati-lgs-mega-max.zip" target="_blank" rel="noopener noreferrer">Tam ZIP paketini indir</a>
+          </div>
+          <a className="platform-release-link" href="https://github.com/dalinileyikanirim12345-dot/NEH/releases/latest" target="_blank" rel="noopener noreferrer">GitHub’daki tüm sürümleri ve notları gör</a>
+        </div>}
       </section>
     </div>
     <footer className="auth-footer">ÖĞRENCİ HAYATI <span>·</span> LGS İÇİN KİŞİSEL ÇALIŞMA ALANI</footer>
