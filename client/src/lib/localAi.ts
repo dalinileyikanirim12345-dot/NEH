@@ -1,14 +1,15 @@
 import type { Conversation, Engine, Message } from "@litert-lm/core";
 
-const MODEL_URI = "hf://litert-community/Qwen3-0.6B/Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm";
+const MODEL_URL = "https://huggingface.co/litert-community/Qwen3-1.7B/resolve/3e71fdc616e563401dead2e0992fbf39c79390f6/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm?download=true";
 const SYSTEM_PROMPT = `Sen NEH Öğrenci Hayatı uygulamasının LGS çalışma koçusun. Türkçe, sade ve 8. sınıf öğrencisine uygun konuş. Sorulara doğrudan, kısa ve öğretici yanıt ver. Bilmediğin müfredat bilgisini uydurma. Matematik çözümlerinde adımları kontrol et.`;
 
-type LocalAiState = "idle" | "loading" | "ready" | "error";
+export type LocalAiStatus = "idle" | "downloading" | "preparing" | "ready" | "error";
+export type LocalAiSnapshot = { status: LocalAiStatus; downloadedBytes?: number; totalBytes?: number; speedBytesPerSecond?: number; etaSeconds?: number; error?: string };
 let enginePromise: Promise<Engine> | undefined;
-let currentState: LocalAiState = "idle";
-const listeners = new Set<(state: LocalAiState) => void>();
+let currentState: LocalAiSnapshot = { status: "idle" };
+const listeners = new Set<(state: LocalAiSnapshot) => void>();
 
-function setState(state: LocalAiState) {
+function setState(state: LocalAiSnapshot) {
   currentState = state;
   listeners.forEach((listener) => listener(state));
 }
@@ -17,7 +18,7 @@ export function getLocalAiState() {
   return currentState;
 }
 
-export function subscribeLocalAi(listener: (state: LocalAiState) => void) {
+export function subscribeLocalAi(listener: (state: LocalAiSnapshot) => void) {
   listeners.add(listener);
   listener(currentState);
   return () => { listeners.delete(listener); };
@@ -27,28 +28,77 @@ export function localAiSupported() {
   return typeof navigator !== "undefined" && "gpu" in navigator && Boolean(globalThis.isSecureContext);
 }
 
+function withMeasuredProgress(response: Response): ReadableStream<Uint8Array> {
+  if (!response.body) throw new Error("Tarayıcı model dosyasını akış olarak sunamadı.");
+  const length = Number(response.headers.get("content-length"));
+  const totalBytes = Number.isFinite(length) && length > 0 ? length : undefined;
+  const startedAt = performance.now();
+  let downloadedBytes = 0;
+  let lastUpdate = 0;
+  return response.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, controller) {
+      downloadedBytes += chunk.byteLength;
+      const now = performance.now();
+      if (now - lastUpdate >= 350) {
+        const elapsed = (now - startedAt) / 1000;
+        const speedBytesPerSecond = elapsed > 0 ? downloadedBytes / elapsed : undefined;
+        const remaining = totalBytes && speedBytesPerSecond ? (totalBytes - downloadedBytes) / speedBytesPerSecond : undefined;
+        setState({ status: "downloading", downloadedBytes, totalBytes, speedBytesPerSecond, etaSeconds: remaining && remaining > 0 && remaining < 7 * 86400 ? remaining : undefined });
+        lastUpdate = now;
+      }
+      controller.enqueue(chunk);
+    },
+    flush() { setState({ status: "preparing", downloadedBytes, totalBytes }); },
+  }));
+}
+
 async function getEngine() {
   if (!localAiSupported()) {
-    throw new Error("Bu cihaz veya tarayıcı WebGPU desteklemiyor. Güncel Chrome/Edge ya da WebGPU destekli Android WebView deneyin.");
+    throw new Error("Bu cihaz veya tarayıcı WebGPU desteklemiyor. Güncel Chrome/Edge deneyin. Hazır soru bankası çevrimdışı kullanılabilir.");
   }
   if (!localStorage.getItem("neh-local-model-approved")) {
-    const approved = window.confirm("Yerel AI modelini ilk kez indirmek için yaklaşık 344 MB internet gerekir. İndirme yalnızca şimdi onay verirsen başlar. Devam edilsin mi?");
-    if (!approved) throw new Error("Model indirilmedi. Sohbet için yerel modeli ilk kullanımda indirmen gerekir.");
+    const approved = window.confirm("Qwen3-1.7B INT4 yerel AI modeli yaklaşık 932 MB veri indirir ve cihazda ek bellek kullanır. İndirme yalnızca şimdi onay verirsen başlar. Devam edilsin mi?");
+    if (!approved) throw new Error("Model indirilmedi. Hazır soru bankasını çevrimdışı kullanabilir veya daha sonra AI modelini indirebilirsin.");
     localStorage.setItem("neh-local-model-approved", "true");
   }
   if (!enginePromise) {
-    setState("loading");
-    enginePromise = import("@litert-lm/core")
-      .then(({ Engine }) => Engine.create({ model: MODEL_URI, mainExecutorSettings: { maxNumTokens: 2048 } }))
-      .then((engine) => {
-        setState("ready");
+    setState({ status: "downloading", downloadedBytes: 0 });
+    enginePromise = (async () => {
+      try {
+        const bundled = import.meta.env.VITE_BUNDLED_MODEL_URL as string | undefined;
+        let response: Response | undefined;
+        let cacheWrite: Promise<void> = Promise.resolve();
+        if (!bundled && "caches" in window) {
+          try {
+            const cache = await caches.open("neh-litert-model-v1");
+            response = await cache.match(MODEL_URL);
+            if (response?.body) setState({ status: "preparing" });
+          } catch { /* Browser cache can be disabled or out of space. */ }
+        }
+        if (!response) {
+          response = await fetch(bundled || MODEL_URL, { cache: "force-cache" });
+          if (!response.ok) throw new Error(`Model dosyası alınamadı (HTTP ${response.status}).`);
+          const length = Number(response.headers.get("content-length"));
+          if (length > 0) setState({ status: "downloading", downloadedBytes: 0, totalBytes: length });
+          if (!bundled && "caches" in window) {
+            cacheWrite = caches.open("neh-litert-model-v1").then((cache) => cache.put(MODEL_URL, response!.clone())).catch(() => undefined);
+          }
+          response = new Response(withMeasuredProgress(response), { headers: response.headers });
+        }
+        const model = response.body;
+        if (!model) throw new Error("Model akışı kullanılamıyor.");
+        const { Engine } = await import("@litert-lm/core");
+        const engine = await Engine.create({ model, mainExecutorSettings: { maxNumTokens: 2048 } });
+        await cacheWrite;
+        setState({ status: "ready" });
         return engine;
-      })
-      .catch((error) => {
+      } catch (error) {
         enginePromise = undefined;
-        setState("error");
-        throw new Error(`Yerel model yüklenemedi. İlk kullanımda yaklaşık 344 MB indirme gerekir. ${error instanceof Error ? error.message : ""}`);
-      });
+        const message = error instanceof Error ? error.message : String(error);
+        setState({ status: "error", error: message });
+        throw new Error(`Yerel model yüklenemedi. İnternet bağlantısını, boş depolama alanını ve WebGPU desteğini kontrol et. ${message}`);
+      }
+    })();
   }
   return enginePromise;
 }

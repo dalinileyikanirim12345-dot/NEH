@@ -27,7 +27,7 @@ function messageForAuthError(error: unknown) {
 }
 
 export default function AuthGate({ children }: { children: ReactNode }) {
-  const { user, loading } = useAuth();
+  const { user, loading, offlineGuest, enterOfflineGuest } = useAuth();
   const [mode, setMode] = useState<AuthMode>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -77,7 +77,7 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   };
 
   if (loading) return <main className="auth-loading" aria-live="polite"><span className="auth-spinner" /> Hesabın kontrol ediliyor…</main>;
-  if (user) return <>{children}</>;
+  if (user || offlineGuest) return <>{children}</>;
 
   return <main className="auth-page">
     <div className="auth-shell">
@@ -117,6 +117,8 @@ export default function AuthGate({ children }: { children: ReactNode }) {
 
         {mode === "login" && <button type="button" className="auth-reset" onClick={resetPassword} disabled={busy}>Şifremi unuttum</button>}
         <div className="auth-switch"><span>{mode === "login" ? "Hesabın yok mu?" : "Zaten hesabın var mı?"}</span><button type="button" onClick={switchMode}>{mode === "login" ? "Ücretsiz hesap oluştur" : "Giriş yap"}</button></div>
+        <button type="button" className="auth-offline-guest" onClick={enterOfflineGuest}>Hesapsız, cihazda çevrimdışı devam et</button>
+        <p className="auth-offline-note">200 hazır soru ve yerel çalışma araçları açılır. Misafir ilerlemesi bu cihazda kalır; Firebase hesabına eşitlenmez.</p>
         <div className="auth-security"><ShieldCheck size={16} /><span>Şifren uygulamada saklanmaz.<br /><small>Oturum doğrulaması Firebase tarafından yapılır.</small></span></div>
       </section>
     </div>

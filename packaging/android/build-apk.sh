@@ -13,6 +13,11 @@ if [ ! -f "$ROOT/dist/public/index.html" ]; then
   echo "Önce VITE_BASE_PATH=./ pnpm build:static çalıştırılmalı." >&2
   exit 1
 fi
+MODEL="$ROOT/dist/public/models/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm"
+if [ ! -f "$MODEL" ] || [ "$(stat -c %s "$MODEL")" -lt 900000000 ]; then
+  echo "Qwen3-1.7B INT4 model dosyası yok veya eksik: $MODEL" >&2
+  exit 1
+fi
 cp -R "$ROOT/dist/public/." "$WORK/assets/"
 "$AAPT2" compile --dir "$ROOT/packaging/android/res" -o "$WORK/res.zip"
 "$AAPT2" link --auto-add-overlay --min-sdk-version 23 --target-sdk-version 34 --version-code 2 --version-name 1.1.0 \
@@ -21,7 +26,7 @@ cp -R "$ROOT/dist/public/." "$WORK/assets/"
 javac -source 8 -target 8 -classpath "$PLATFORM" -d "$WORK/classes" "$ROOT/packaging/android/src/com/neh/ogrencihayati/MainActivity.java"
 "$BT/d8" --min-api 23 --output "$WORK/dex" "$WORK/classes/com/neh/ogrencihayati/MainActivity.class"
 cp "$WORK/dex/classes.dex" "$WORK/classes.dex"
-(cd "$WORK" && zip -q -r "$OUT/ogrenci-hayati-unsigned.apk" assets classes.dex)
+(cd "$WORK" && zip -q -0 -r "$OUT/ogrenci-hayati-unsigned.apk" assets classes.dex)
 KEY="$OUT/debug.keystore"
 if [ ! -f "$KEY" ]; then keytool -genkeypair -keystore "$KEY" -storepass android -alias androiddebugkey -keypass android -dname 'CN=Android Debug,O=Android,C=US' -keyalg RSA -keysize 2048 -validity 10000 >/dev/null 2>&1; fi
 "$BT/apksigner" sign --ks "$KEY" --ks-pass pass:android --ks-key-alias androiddebugkey --key-pass pass:android \

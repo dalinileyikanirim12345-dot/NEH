@@ -20,9 +20,17 @@ jobs:
         shell: bash
         run: |
           pnpm install --frozen-lockfile
-          VITE_BASE_PATH=./ pnpm build:static
+          VITE_BASE_PATH=./ VITE_BUNDLED_MODEL_URL=/models/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm pnpm build:static
           mkdir -p packaging/desktop/app-dist
           cp -R dist/public/. packaging/desktop/app-dist/
+      - name: Download pinned Qwen3-1.7B INT4 model
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/public/models | Out-Null
+          New-Item -ItemType Directory -Force -Path packaging/desktop/app-dist/models | Out-Null
+          curl.exe --fail --location --retry 4 --output dist/public/models/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm "https://huggingface.co/litert-community/Qwen3-1.7B/resolve/3e71fdc616e563401dead2e0992fbf39c79390f6/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm?download=true"
+          if ((Get-Item dist/public/models/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm).Length -lt 900000000) { throw "Qwen3-1.7B model download is incomplete." }
+          Copy-Item dist/public/models/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm packaging/desktop/app-dist/models/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm
       - name: Setup Node
         uses: actions/setup-node@v4
         with:

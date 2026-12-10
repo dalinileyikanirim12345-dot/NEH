@@ -8,6 +8,7 @@ import {
   Check,
   ChevronRight,
   Clock3,
+  Download,
   Flame,
   Image as ImageIcon,
   LayoutDashboard,
@@ -32,6 +33,7 @@ import { Streamdown } from "streamdown";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { toast } from "sonner";
 import type { Question } from "../data/questionBank";
+import { OFFLINE_PACK_SIZE, getOfflineQuestion, hasOfflineQuestionPack, saveOfflineQuestionPack } from "../lib/offlineQuestions";
 import { containsOffensiveLanguage, moderationWarning } from "../lib/contentFilter";
 import { publicAsset } from "../lib/assets";
 import { generateLocalQuestion, getLocalAiState, localAiSupported, localChat, subscribeLocalAi } from "../lib/localAi";
@@ -129,6 +131,17 @@ function readDailyQuestionCount() {
   }
 }
 
+function formatBytes(bytes?: number) {
+  if (bytes === undefined) return "";
+  return bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(2)} GB` : `${(bytes / 1024 ** 2).toFixed(1)} MB`;
+}
+
+function formatEta(seconds?: number) {
+  if (seconds === undefined || !Number.isFinite(seconds)) return "";
+  const rounded = Math.max(1, Math.ceil(seconds));
+  return rounded >= 60 ? `${Math.floor(rounded / 60)} dk ${rounded % 60} sn` : `${rounded} sn`;
+}
+
 const fallbackReply = (input: string, mode: Mode) => {
   const normalized = input.toLocaleLowerCase("tr-TR");
   if (mode === "gif") return "GIF Mağazası'ndan seçtiğin kart gönderildi! 🎉 3 saniye nefes al, sonra ritme geri dönüyoruz.";
@@ -223,6 +236,8 @@ export default function Home() {
   const [currentQuestion, setCurrentQuestion] = useState<Question | null>(null);
   const [isQuestionLoading, setIsQuestionLoading] = useState(false);
   const [aiState, setAiState] = useState(getLocalAiState);
+  const [offlineMode, setOfflineMode] = useState(() => localStorage.getItem("neh-offline-mode") === "true" || (typeof navigator !== "undefined" && !navigator.onLine));
+  const [offlineQuestionPack, setOfflineQuestionPack] = useState(hasOfflineQuestionPack);
   const [dailyGoal, setDailyGoal] = useState(readDailyGoal);
   const [questionsSolved, setQuestionsSolved] = useState(readDailyQuestionCount);
   const [subjectFilter, setSubjectFilter] = useState("Tümü");
@@ -241,6 +256,7 @@ export default function Home() {
   const endRef = useRef<HTMLDivElement>(null);
   const availableTopics = (subjectFilter === "Tümü" ? Object.values(topicCatalog).flat() : topicCatalog[subjectFilter] ?? []).sort((a, b) => a.localeCompare(b, "tr"));
   const dailyProgress = Math.min(100, Math.round((questionsSolved / dailyGoal) * 100));
+  const downloadedModelProgress = aiState.totalBytes && aiState.downloadedBytes !== undefined ? Math.min(100, Math.floor(aiState.downloadedBytes / aiState.totalBytes * 100)) : undefined;
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -293,10 +309,16 @@ export default function Home() {
     setCurrentQuestion(null);
     setSelectedChoice(null);
     try {
+      if (offlineMode || !navigator.onLine) {
+        const question = getOfflineQuestion(subject, topic, difficulty, currentQuestion?.id);
+        setCurrentQuestion(question);
+        return;
+      }
       const question = await generateLocalQuestion(subject === "Tümü" ? "LGS derslerinden bir ders" : subject, topic === "Tümü" ? "müfredata uygun bir ünite" : topic, difficulty === "Tümü" ? "Orta" : difficulty) as Question;
       setCurrentQuestion(question);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "AI soru servisine ulaşılamadı.");
+      setCurrentQuestion(getOfflineQuestion(subject, topic, difficulty, currentQuestion?.id));
+      toast.info(`Yerel soru bankası kullanılıyor. ${error instanceof Error ? error.message : "AI modeli şu anda kullanılamıyor."}`);
     } finally {
       setIsQuestionLoading(false);
     }
@@ -337,6 +359,9 @@ export default function Home() {
         throw new Error("Bu sürümde sohbet ve soru üretimi cihazında çalışır. Yerel görsel modeli uygulamaya ekli olmadığı için görsel üretimi kapalıdır.");
       } else if (sentMode === "gif" || sentMode === "video") {
         reply = fallbackReply(text, sentMode);
+      } else if (sentMode === "solve" && (offlineMode || !navigator.onLine)) {
+        const correct = selectedChoice === currentQuestion?.answer;
+        reply = `${correct ? "Doğru!" : `Doğru cevap ${currentQuestion?.answer}.`} ${currentQuestion?.explanation ?? ""}`;
       } else {
         reply = await localChat(text, messages.slice(-8).map(({ role, text: content }) => ({ role: role === "coach" ? "assistant" as const : "user" as const, content })));
       }
@@ -358,8 +383,19 @@ export default function Home() {
       }
       if (sentMode === "voice") window.setTimeout(() => speak(reply, coachMessage.id), 180);
     } catch (error) {
-      setMessages((current) => current.filter((message) => message.id !== studentMessage.id));
-      toast.error(error instanceof Error ? error.message : "AI servisine ulaşılamadı.");
+      if (sentMode === "solve" && currentQuestion) {
+        const correct = selectedChoice === currentQuestion.answer;
+        const coachMessage: Message = { id: crypto.randomUUID(), role: "coach", text: `${correct ? "Doğru!" : `Doğru cevap ${currentQuestion.answer}.`} ${currentQuestion.explanation}`, time: getTime() };
+        setMessages((current) => [...current, coachMessage]);
+        toast.info("AI şu anda kullanılamıyor; cevap soru bankasından kontrol edildi.");
+      } else if (sentMode === "text" || sentMode === "voice") {
+        const coachMessage: Message = { id: crypto.randomUUID(), role: "coach", text: fallbackReply(text, sentMode), time: getTime() };
+        setMessages((current) => [...current, coachMessage]);
+        toast.info("Yerel AI bu anda hazır değil; temel çalışma koçu çevrimdışı yanıt verdi.");
+      } else {
+        setMessages((current) => current.filter((message) => message.id !== studentMessage.id));
+        toast.error(error instanceof Error ? error.message : "AI servisine ulaşılamadı.");
+      }
     } finally {
       setIsSending(false);
     }
@@ -418,7 +454,9 @@ export default function Home() {
           <button className="mobile-close" onClick={() => setIsSidebarOpen(false)} aria-label="Menüyü kapat"><X size={18} /></button>
         </div>
         <div className="brand-subtitle">8. SINIF • LGS ÇALIŞMA ALANI <span>NEH</span></div>
-        <div className={`status-pill ${aiState === "ready" ? "ai-ready" : "ai-offline"}`} aria-live="polite"><span className="status-dot" /> {aiState === "ready" ? "YEREL AI HAZIR" : aiState === "loading" ? "YEREL MODEL YÜKLENİYOR" : localAiSupported() ? "YEREL AI • İLK KULLANIMDA MODEL İNDİRİLİR" : "BU CİHAZDA WEBGPU GEREKLİ"}</div>
+        <div className={`status-pill ${aiState.status === "ready" ? "ai-ready" : "ai-offline"}`} aria-live="polite"><span className="status-dot" /> {aiState.status === "ready" ? "YEREL AI HAZIR" : aiState.status === "downloading" ? "MODEL İNDİRİLİYOR" : aiState.status === "preparing" ? "MODEL HAZIRLANIYOR" : localAiSupported() ? "YEREL QWEN3 AI • İSTEĞE BAĞLI İNDİRME" : "AI İÇİN WEBGPU GEREKLİ"}</div>
+        {(aiState.status === "downloading" || aiState.status === "preparing") && <div className="model-progress" aria-live="polite"><div className="model-progress-copy"><strong>{aiState.status === "downloading" ? "AI modeli indiriliyor" : "İndirme tamamlandı · model hazırlanıyor"}</strong>{downloadedModelProgress !== undefined && <span>%{downloadedModelProgress}</span>}</div>{downloadedModelProgress !== undefined && <div className="model-progress-track"><span style={{ width: `${downloadedModelProgress}%` }} /></div>}<small>{aiState.status === "downloading" ? `${formatBytes(aiState.downloadedBytes)}${aiState.totalBytes ? ` / ${formatBytes(aiState.totalBytes)}` : " indirildi"}${aiState.speedBytesPerSecond ? ` · ${(aiState.speedBytesPerSecond / 1024 ** 2).toFixed(2)} MB/sn` : ""}${aiState.etaSeconds ? ` · yaklaşık ${formatEta(aiState.etaSeconds)} kaldı` : ""}` : "Cihaz ve tarayıcı model belleğini hazırlıyor; bu aşama indirme yüzdesi değildir."}</small></div>}
+        <button className={`offline-toggle ${offlineMode ? "is-offline" : ""}`} type="button" aria-pressed={offlineMode} onClick={() => { const next = !offlineMode; setOfflineMode(next); localStorage.setItem("neh-offline-mode", String(next)); toast.success(next ? "Çevrimdışı çalışma açık; sorular yerel havuzdan seçilecek." : "Çevrimdışı çalışma kapalı."); }}>{offlineMode ? "ÇEVRİMDIŞI MOD AÇIK" : "ÇEVRİMDIŞI MOD KAPALI"}</button>
 
         <nav className="main-nav" aria-label="Ana menü">
           <div className="nav-caption">ÇALIŞMA ALANI</div>
@@ -490,14 +528,15 @@ export default function Home() {
                   {modes.map(({ id, label, icon: Icon }) => <button key={id} className={`mode-tab ${mode === id ? `mode-${id} active` : ""}`} onClick={() => selectMode(id)} role="tab" aria-selected={mode === id}><Icon size={14} />{label}</button>)}
                 </div>
                 {mode === "solve" && <div className="solve-box">
-                  <div className="solve-head"><div><span className="eyebrow">8. SINIF / ETKİLEŞİMLİ SORU ÇÖZ</span><strong>{currentQuestion ? `${currentQuestion.subject} · ${currentQuestion.topic} · cihaz-içi AI sorusu` : "Cihazında çalışan AI ile özgün soru"}</strong></div><span className="certainty-note">Kesinlik analizi</span></div>
+                  <div className="solve-head"><div><span className="eyebrow">8. SINIF / ETKİLEŞİMLİ SORU ÇÖZ</span><strong>{currentQuestion ? `${currentQuestion.subject} · ${currentQuestion.topic} · ${currentQuestion.id.startsWith("local-") ? "AI sorusu" : "hazır soru"}` : "AI sorusu veya offline soru bankası"}</strong></div><span className="certainty-note">Cevap anahtarı</span></div>
+                  <div className="offline-question-tools"><button type="button" className="offline-pack-button" onClick={() => { try { const count = saveOfflineQuestionPack(); setOfflineQuestionPack(true); toast.success(`${count} soru bu cihazda çevrimdışı kullanıma kaydedildi.`); } catch { toast.error("Soru paketi kaydedilemedi; cihaz depolama alanını kontrol et."); } }}><Download size={14} />{offlineQuestionPack ? `${OFFLINE_PACK_SIZE} soru çevrimdışı hazır` : `${OFFLINE_PACK_SIZE} soruyu çevrimdışı indir`}</button><span>{offlineMode ? "Sorular cihazındaki yerel havuzdan seçiliyor." : "Bağlantı veya AI yoksa hazır sorular otomatik kullanılır."}</span><button type="button" className="offline-mode-link" aria-pressed={offlineMode} onClick={() => { const next = !offlineMode; setOfflineMode(next); localStorage.setItem("neh-offline-mode", String(next)); }}>{offlineMode ? "AI moduna dön" : "Offline soru çöz"}</button></div>
                   <div className="question-filters" aria-label="Soru filtreleri">
                     <label>Ders<select value={subjectFilter} onChange={(event) => { const value = event.target.value; setSubjectFilter(value); setTopicFilter("Tümü"); void pickQuestion(value, "Tümü", difficultyFilter); }}><option>Tümü</option><option>Matematik</option><option>Türkçe</option><option>Fen Bilimleri</option><option>İnkılap Tarihi</option><option>Din Kültürü</option><option>İngilizce</option></select></label>
                     <label>Ünite<select value={availableTopics.includes(topicFilter) ? topicFilter : "Tümü"} onChange={(event) => { const value = event.target.value; setTopicFilter(value); void pickQuestion(subjectFilter, value, difficultyFilter); }}><option>Tümü</option>{availableTopics.map((topic) => <option key={topic}>{topic}</option>)}</select></label>
                     <label>Zorluk<select value={difficultyFilter} onChange={(event) => { const value = event.target.value; setDifficultyFilter(value); void pickQuestion(subjectFilter, topicFilter, value); }}><option>Tümü</option><option>Kolay</option><option>Orta</option><option>Zor</option></select></label>
                     <button type="button" className="new-question-button" disabled={isQuestionLoading} onClick={() => { void pickQuestion(); }}>{isQuestionLoading ? "Soru hazırlanıyor…" : "Yeni soru"}</button>
                   </div>
-                  <div className="solve-question">{isQuestionLoading ? "Yerel model soru hazırlıyor… İlk kullanımda yaklaşık 344 MB indirilir." : currentQuestion ? studentQuestionText(draft.trim() || currentQuestion.question) : "Yeni soru düğmesine basınca yerel AI soru üretir. İlk kullanımda yaklaşık 344 MB model indirilir; sonrasında model cihazdan çalışır."}</div>
+                  <div className="solve-question">{isQuestionLoading ? aiState.status === "downloading" ? `Qwen3-1.7B indiriliyor: ${formatBytes(aiState.downloadedBytes)}${aiState.totalBytes ? ` / ${formatBytes(aiState.totalBytes)}` : ""}.` : "Cihazda soru hazırlanıyor…" : currentQuestion ? studentQuestionText(draft.trim() || currentQuestion.question) : "Yeni soru seç. Hazır soru havuzu internet olmadan da çalışır; AI modeli isteğe bağlı olarak ilk kullanımda yaklaşık 932 MB indirir."}</div>
                   {currentQuestion && <div className="solve-options" role="radiogroup" aria-label="Cevap seçenekleri">
                     {currentQuestion.options.map((option) => <button key={option.id} className={`solve-option ${selectedChoice === option.id ? "selected" : ""}`} onClick={() => setSelectedChoice(option.id)} role="radio" aria-checked={selectedChoice === option.id}><span className="option-letter">{option.id}</span><span>{studentQuestionText(option.text)}</span>{selectedChoice === option.id && <Check size={15} />}</button>)}
                   </div>}
@@ -524,7 +563,7 @@ export default function Home() {
 
               <div className="quick-section"><div className="quick-section-head"><div><div className="section-kicker"><span /> HIZLI GÖREVLER</div><h2>Bir sonraki adımı seç</h2></div><span className="quick-caption">tek tıkla hazır komut</span></div><div className="quick-grid">{quickActions.map(({ label, prompt, icon: Icon }) => <button key={label} className="quick-card" onClick={() => handleQuickAction(prompt)}><div className="quick-icon"><Icon size={17} /></div><span>{label}</span><ArrowUpRight size={15} /></button>)}</div></div>
         </section>
-        <footer className="footer-note"><span>öğrenci hayatı, yanında. <span className="neon-green">Birlikte daha net.</span></span><span>NEH <span className="footer-separator">/</span> 8. sınıf LGS çalışma alanı</span><a className="release-note" href="https://github.com/dalinileyikanirim12345-dot/NEH/releases/latest" target="_blank" rel="noreferrer">Daha iyi bir deneyim için GitHub’daki EXE ve APK sürümlerini deneyebilirsiniz.</a></footer>
+        <footer className="footer-note"><span>öğrenci hayatı, yanında. <span className="neon-green">Birlikte daha net.</span></span><span>NEH <span className="footer-separator">/</span> 8. sınıf LGS çalışma alanı</span><a className="release-note" href="https://github.com/dalinileyikanirim12345-dot/NEH/releases/latest" target="_blank" rel="noreferrer">Daha iyi bir deneyim için bu linkten GitHub’dan APK veya EXE versiyonunu deneyebilirsiniz.</a></footer>
       </main>
       {activeNav === "Çalışma araçları" && <StudyTools onClose={() => setActiveNav("Koç ekranı")} />}
       {studentPanel && <StudentPanels page={studentPanel} onClose={() => { setStudentPanel(null); setActiveNav("Koç ekranı"); }} />}

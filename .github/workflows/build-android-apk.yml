@@ -19,16 +19,19 @@ jobs:
       - name: Install web dependencies and build React app
         run: |
           pnpm install --frozen-lockfile
-          VITE_BASE_PATH=./ pnpm build:static
+          VITE_BASE_PATH=./ VITE_BUNDLED_MODEL_URL=/assets/models/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm pnpm build:static
+          mkdir -p dist/public/models
+          curl --fail --location --retry 4 --output dist/public/models/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm "https://huggingface.co/litert-community/Qwen3-1.7B/resolve/3e71fdc616e563401dead2e0992fbf39c79390f6/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm?download=true"
+          test "$(stat -c %s dist/public/models/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm)" -ge 900000000
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: "21"
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
         with:
-          packages: 'platform-tools'
+          packages: "platform-tools"
       - name: Install Android build tools
         run: sdkmanager "platforms;android-34" "build-tools;34.0.0"
       - name: Build embedded APK
