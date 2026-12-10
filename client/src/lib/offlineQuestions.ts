@@ -1,6 +1,6 @@
 import { questionBank, type Question } from "../data/questionBank";
 
-const PACK_KEY = "neh-offline-question-pack-v1";
+const PACK_KEY = "neh-offline-question-pack-v2";
 export const OFFLINE_PACK_SIZE = 200;
 
 export function hasOfflineQuestionPack() {

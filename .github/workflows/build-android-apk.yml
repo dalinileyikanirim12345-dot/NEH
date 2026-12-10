@@ -17,6 +17,8 @@ jobs:
         with:
           version: 10.18.0
       - name: Install web dependencies and build React app
+        env:
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
         run: |
           pnpm install --frozen-lockfile
           VITE_BASE_PATH=./ VITE_BUNDLED_MODEL_URL=/assets/models/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm pnpm build:static

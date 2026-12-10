@@ -41,6 +41,7 @@ import { useAuth } from "../contexts/AuthContext";
 import StudyTools from "../components/StudyTools";
 import StudentPanels from "../components/StudentPanels";
 import MegaLearningHub from "../components/MegaLearningHub";
+import QuestionArea from "../components/QuestionArea";
 import PageAI from "../components/PageAI";
 import ErrorResearchPanel from "../components/ErrorResearchPanel";
 import Final20Panel from "../components/Final20Panel";
@@ -64,7 +65,6 @@ const modes: Array<{ id: Mode; label: string; icon: typeof Send }> = [
   { id: "image", label: "Görsel", icon: ImageIcon },
   { id: "gif", label: "GIF Mağazası", icon: Play },
   { id: "video", label: "Video üret", icon: Video },
-  { id: "solve", label: "Soru çöz", icon: ListChecks },
 ];
 
 const bundledModel = Boolean(import.meta.env.VITE_BUNDLED_MODEL_URL);
@@ -472,10 +472,11 @@ export default function Home() {
               { label: "Deneme analizleri", icon: BarChart3 },
               { label: "Çalışma araçları", icon: Clock3 },
               { label: "Mega Akademi", icon: Sparkles },
+              { label: "Soru alanı", icon: ListChecks },
               { label: "Hata araştırma", icon: Bug },
               { label: "20 kapanış özelliği", icon: Check },
             ].map(({ label, icon: Icon }) => (
-            <button key={label} className={`nav-item ${activeNav === label ? "active" : ""}`} onClick={() => { if (label === "Hedefim" || label === "Deneme analizleri") setStudentPanel(label); if (label === "Mega Akademi") setShowMega(true); if (label === "Hata araştırma") setShowErrorResearch(true); if (label === "20 kapanış özelliği") setShowFinal20(true); setActiveNav(label); setIsSidebarOpen(false); }}>
+            <button key={label} className={`nav-item ${activeNav === label ? "active" : ""}`} onClick={() => { if (label === "Hedefim" || label === "Deneme analizleri") setStudentPanel(label); if (label === "Mega Akademi") setShowMega(true); if (label === "Soru alanı") document.getElementById("question-area")?.scrollIntoView({ behavior: "smooth", block: "start" }); if (label === "Hata araştırma") setShowErrorResearch(true); if (label === "20 kapanış özelliği") setShowFinal20(true); setActiveNav(label); setIsSidebarOpen(false); }}>
               <Icon size={17} /><span>{label}</span>{activeNav === label && <ChevronRight size={14} className="nav-arrow" />}
             </button>
           ))}
@@ -566,6 +567,13 @@ export default function Home() {
               <div className="mini-mission"><div className="mission-icon"><Sparkles size={17} /></div><div><span className="eyebrow">KOÇTAN NOT</span><p>Bugün zorlandığın konuyu erteleme. <b>10 dakikalık başlangıç</b> bile ritmi geri getirir.</p></div></div>
             </aside>
           </div>
+
+          <section className="academy-launch-card" aria-labelledby="academy-launch-title">
+            <div className="academy-launch-icon"><BookOpen size={20} /></div>
+            <div className="academy-launch-copy"><span className="eyebrow">MEGA AKADEMİ / DERS AKIŞI</span><h2 id="academy-launch-title">Konuyu öğren, örneği incele, mini testle pekiştir.</h2><p>Ders ve ünite seç; konu özeti ile başla, çözülmüş örneği gör ve hazır olduğunda mini testi kendin kontrol et.</p><div className="academy-steps"><span>01 · Konu özeti</span><span>02 · Örnek çözüm</span><span>03 · Mini test</span></div></div>
+            <button type="button" className="academy-open-button" onClick={() => { setShowMega(true); setActiveNav("Mega Akademi"); }}><Sparkles size={15} /> Akademiyi aç <ArrowUpRight size={15} /></button>
+          </section>
+          <QuestionArea offlineMode={offlineMode} onQuestionAnswered={() => { const nextCount = readDailyQuestionCount() + 1; localStorage.setItem("neh-daily-question-progress", JSON.stringify({ date: localDateKey(), count: nextCount })); setQuestionsSolved(nextCount); }} />
 
               <div className="quick-section"><div className="quick-section-head"><div><div className="section-kicker"><span /> HIZLI GÖREVLER</div><h2>Bir sonraki adımı seç</h2></div><span className="quick-caption">tek tıkla hazır komut</span></div><div className="quick-grid">{quickActions.map(({ label, prompt, icon: Icon }) => <button key={label} className="quick-card" onClick={() => handleQuickAction(prompt)}><div className="quick-icon"><Icon size={17} /></div><span>{label}</span><ArrowUpRight size={15} /></button>)}</div></div>
         </section>

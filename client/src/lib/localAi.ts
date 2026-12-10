@@ -114,13 +114,13 @@ function messageText(message: Message) {
   return (message.content ?? []).filter((part) => part.type === "text").map((part) => part.text).join("\n").trim();
 }
 
-async function runPrompt(prompt: string, history: Array<{ role: "user" | "assistant"; content: string }> = []) {
+async function runPrompt(prompt: string, history: Array<{ role: "user" | "assistant"; content: string }> = [], systemPrompt = SYSTEM_PROMPT) {
   const engine = await getEngine();
   const conversation = await engine.createConversation({
     preface: {
       extra_context: { enable_thinking: false },
       messages: [
-        { role: "system", content: SYSTEM_PROMPT },
+        { role: "system", content: systemPrompt },
         ...history.slice(-6).map((item) => ({ role: item.role, content: item.content })),
       ],
     },
@@ -154,8 +154,9 @@ export type GeneratedQuestion = {
   source: "local";
 };
 
-export async function generateLocalQuestion(subject: string, topic: string, difficulty: string): Promise<GeneratedQuestion> {
-  const prompt = `Aşağıdaki ölçütlerle özgün, 8. sınıf LGS düzeyinde tek bir çoktan seçmeli soru hazırla. Sadece geçerli JSON döndür; markdown kullanma. Şema: {"subject":"...","topic":"...","difficulty":"Kolay|Orta|Zor","question":"...","options":[{"id":"A","text":"..."},{"id":"B","text":"..."},{"id":"C","text":"..."},{"id":"D","text":"..."}],"answer":"A|B|C|D","explanation":"Kısa çözüm"}. Ders: ${subject}. Ünite: ${topic}. Zorluk: ${difficulty}. Tek doğru seçenek olsun; diğer seçenekler makul çeldirici olsun.`;
+export async function generateLocalQuestion(subject: string, topic: string, difficulty: string, recentQuestions: string[] = []): Promise<GeneratedQuestion> {
+  const recent = recentQuestions.slice(-5).map((item) => item.slice(0, 220)).join("\n---\n");
+  const prompt = `Aşağıdaki ölçütlerle özgün, 8. sınıf LGS düzeyinde tek bir çoktan seçmeli soru hazırla. Sadece geçerli JSON döndür; markdown kullanma. Şema: {"subject":"...","topic":"...","difficulty":"Kolay|Orta|Zor","question":"...","options":[{"id":"A","text":"..."},{"id":"B","text":"..."},{"id":"C","text":"..."},{"id":"D","text":"..."}],"answer":"A|B|C|D","explanation":"Çözümü 4-7 numaralı, matematiksel/bilgisel olarak tutarlı adımda açıkla; verilenleri ve yöntemi göster."}. Ders: ${subject}. Ünite: ${topic}. Zorluk: ${difficulty}. Tek doğru seçenek olsun; diğer seçenekler makul çeldirici olsun. Önceki soruları kopyalama veya çok benzerini üretme. Son sorular: ${recent || "yok"}`;
   const raw = await runPrompt(prompt);
   const json = raw.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "");
   const start = json.indexOf("{");
@@ -178,4 +179,13 @@ export async function generateLocalQuestion(subject: string, topic: string, diff
     explanation: value.explanation || "",
     source: "local",
   };
+}
+
+export async function explainLocalQuestion(question: { subject: string; topic: string; question: string; options: Array<{ id: string; text: string }>; answer: string; explanation: string }, selectedAnswer: string) {
+  const choices = question.options.map((option) => `${option.id}) ${option.text}`).join("\n");
+  const systemPrompt = "Sen 8. sınıf öğrencisine sabırla ders anlatan LGS öğretmenisin. Cevabı kesin olan soruda, doğru cevap anahtarını değiştirmeden öğretici ve ayrıntılı bir çözüm yaz. 5-7 numaralı adım kullan; her adım somut ve soruya bağlı olsun. Verilmeyen bilgi veya işlem sonucu uydurma. Türkçe ve anlaşılır yaz.";
+  const prompt = `Ders: ${question.subject}. Ünite: ${question.topic}.\nSoru: ${question.question}\nŞıklar:\n${choices}\nÖğrencinin yanlış seçimi: ${selectedAnswer}\nDoğru cevap anahtarı: ${question.answer}\nDoğrulanmış kısa çözüm: ${question.explanation || "Kısa açıklama yok."}\n\nDoğru cevabı sabit tutarak çözümü adım adım genişlet. Önce soruda verilenleri ve isteneni ayır, sonra uygulanacak kural/yöntemi açıkla, işlemleri göster ve doğru şıkkı doğrula. Öğrencinin seçiminin neden yanlış olduğunu yalnızca soru ve verilen çözümden güvenle çıkarılabiliyorsa belirt; emin değilsen seçenek hakkında ek iddia kurma. En az 5 anlamlı adım yaz.`;
+  const reply = await runPrompt(prompt, [], systemPrompt);
+  if (!reply) throw new Error("Yerel model ayrıntılı çözüm üretemedi.");
+  return reply;
 }

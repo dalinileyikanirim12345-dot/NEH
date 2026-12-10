@@ -146,7 +146,7 @@ async function startServer() {
   app.set("trust proxy", 1);
   app.use(express.json({ limit: "2mb" }));
   app.use(express.urlencoded({ limit: "2mb", extended: true }));
-  const allowedOrigins = new Set((process.env.CORS_ORIGINS || "https://dalinileyikanirim12345-dot.github.io,http://localhost:3000,http://localhost:3001,http://localhost:4173").split(",").map((origin) => origin.trim()).filter(Boolean));
+  const allowedOrigins = new Set((process.env.CORS_ORIGINS || "https://dalinileyikanirim12345-dot.github.io,https://appassets.androidplatform.net,neh://app,http://localhost:3000,http://localhost:3001,http://localhost:4173").split(",").map((origin) => origin.trim()).filter(Boolean));
   app.use((req, res, next) => {
     const origin = req.get("origin");
     const sameOrigin = origin ? (() => { try { return new URL(origin).host === req.get("host"); } catch { return false; } })() : false;
@@ -169,10 +169,11 @@ async function startServer() {
     const subject = subjectParam === "Tümü" ? "8. sınıf LGS derslerinden uygun bir ders" : subjectParam.slice(0, 80);
     const topic = topicParam === "Tümü" ? "müfredata uygun farklı bir ünite" : topicParam.slice(0, 100);
     const difficulty = ["Kolay", "Orta", "Zor"].includes(difficultyParam) ? difficultyParam : "Orta";
+    const previousQuestion = typeof req.query.previous === "string" ? req.query.previous.trim().slice(0, 240) : "";
     try {
       const content = await callGroq([
-        { role: "system", content: "Sen 8. sınıf LGS soru editörüsün. Müfredata uygun, özgün, doğru cevabı ve çözümü kontrol edilmiş çoktan seçmeli sorular yaz. Yalnızca JSON döndür; açıklama veya markdown ekleme." },
-        { role: "user", content: `Tam olarak ${count} adet özgün LGS sorusu oluştur. Ders: ${subject}. Ünite: ${topic}. Zorluk: ${difficulty}. Daha önceki şablonları tekrar etme. JSON biçimi: {"questions":[{"subject":"...","topic":"...","difficulty":"Kolay|Orta|Zor","question":"...","options":[{"id":"A","text":"..."},{"id":"B","text":"..."},{"id":"C","text":"..."},{"id":"D","text":"..."}],"answer":"A","explanation":"..."}]}. Her soruda yalnızca bir doğru seçenek olsun; çözümü matematiksel ve bilgi yönünden kontrol et.` },
+        { role: "system", content: "Sen 8. sınıf LGS soru editörüsün. Müfredata uygun, özgün, doğru cevabı ve çözümü kontrol edilmiş çoktan seçmeli sorular yaz. Açıklama alanında 4-7 somut çözüm adımı ver. Yalnızca JSON döndür; açıklama veya markdown ekleme." },
+        { role: "user", content: `Tam olarak ${count} adet özgün LGS sorusu oluştur. Ders: ${subject}. Ünite: ${topic}. Zorluk: ${difficulty}. Daha önceki şablonları tekrar etme. ${previousQuestion ? `Özellikle şu son sorudan farklı bir kazanım/ifade ve sayılar kullan: ${previousQuestion}` : ""} JSON biçimi: {"questions":[{"subject":"...","topic":"...","difficulty":"Kolay|Orta|Zor","question":"...","options":[{"id":"A","text":"..."},{"id":"B","text":"..."},{"id":"C","text":"..."},{"id":"D","text":"..."}],"answer":"A","explanation":"4-7 numaralı adımda ayrıntılı çözüm"}]}. Her soruda yalnızca bir doğru seçenek olsun; çözümü matematiksel ve bilgi yönünden kontrol et.` },
       ]);
       const parsed = parseJsonResponse(content) as any;
       const items = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.questions) ? parsed.questions : [];

@@ -18,6 +18,8 @@ jobs:
           version: 10.18.0
       - name: Build React application for local packaging
         shell: bash
+        env:
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
         run: |
           pnpm install --frozen-lockfile
           VITE_BASE_PATH=./ VITE_BUNDLED_MODEL_URL=/models/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm pnpm build:static
@@ -43,9 +45,36 @@ jobs:
       - name: Build portable EXE
         working-directory: packaging/desktop
         run: npm run dist:win -- --x64
+      - name: Prepare complete ZIP package
+        shell: bash
+        run: |
+          mkdir -p dist/zip-package
+          cp dist/desktop/ogrenci-hayati-setup.exe dist/zip-package/
+          git archive --format=zip --output=dist/zip-package/ogrenci-hayati-kaynak.zip --prefix=ogrenci-hayati-lgs-kaynak/ HEAD
+          cat > dist/zip-package/OKU-ONCE.txt <<'EOF'
+          ÖĞRENCİ HAYATI — TAM ÇEVRİMDIŞI PAKET
+
+          Başlamak için ZIP dosyasını Windows'ta bir klasöre çıkarın ve ogrenci-hayati-setup.exe dosyasını çalıştırın.
+          Uygulama web sitesine yönlenmez; ekranlar, LGS soru havuzu ve Qwen3-1.7B modeli paketin içindedir.
+          İlk girişten sonra Firebase oturumu cihazda saklanır. Oturumu kapatırsanız veya uygulama verilerini temizlerseniz yeniden giriş gerekir.
+          ogrenci-hayati-kaynak.zip güncel proje kaynak kodudur. Canlı internet soru üretimi için ayrıca bir API sunucusu ve sunucu tarafında GROQ_API_KEY gerekir; sunucu yoksa uygulama yerel model/soru havuzunu kullanır.
+          SHA256SUMS.txt indirilen EXE'nin bütünlük kontrolü içindir.
+          EOF
+          sha256sum dist/zip-package/ogrenci-hayati-setup.exe > dist/zip-package/SHA256SUMS.txt
+      - name: Build all-in-one ZIP
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:GITHUB_WORKSPACE "dist/desktop/ogrenci-hayati-lgs-mega-max.zip"
+          $source = Join-Path $env:GITHUB_WORKSPACE "dist/zip-package"
+          & "$env:ProgramFiles\7-Zip\7z.exe" a -tzip -mx=1 -mmt=on $zip "$source\*"
+          if ($LASTEXITCODE -ne 0) { throw "7-Zip packaging failed with exit code $LASTEXITCODE" }
       - name: Upload EXE to final release
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           gh release upload v1.0.0-final packaging/desktop/../../dist/desktop/*.exe --repo "${{ github.repository }}" --clobber
+      - name: Upload complete ZIP to final release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload v1.0.0-final dist/desktop/ogrenci-hayati-lgs-mega-max.zip --repo "${{ github.repository }}" --clobber
