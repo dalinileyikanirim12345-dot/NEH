@@ -4,7 +4,6 @@ import {
   Bell,
   Bug,
   BookOpen,
-  BrainCircuit,
   Check,
   ChevronRight,
   Clock3,
@@ -69,8 +68,8 @@ const modes: Array<{ id: Mode; label: string; icon: typeof Send }> = [
 ];
 
 const bundledModel = Boolean(import.meta.env.VITE_BUNDLED_MODEL_URL);
-const localModelName = bundledModel ? "Qwen3-1.7B" : "Qwen3-0.6B";
-const localModelDownloadHint = bundledModel ? "paketli uygulamada AI modeli uygulamayla birlikte gelir" : "AI modeli isteğe bağlı olarak ilk kullanımda yaklaşık 343 MB indirir";
+const localModelName = "Yapay Öğretmen 0.5";
+const localModelDownloadHint = bundledModel ? "paketli uygulamada Yapay Öğretmen 0.5 cihazla birlikte gelir" : "Yapay Öğretmen 0.5 modeli ilk kullanımda yaklaşık 343 MB indirir";
 
 const gifCatalog = [
   { id: "laugh", title: "Kahkaha", label: "HAHA TAM BENLİK", tone: "yellow", tags: "kahkaha gülmek komik", src: publicAsset("gifs/laughing-cat.gif") },
@@ -100,7 +99,7 @@ const initialMessages: Message[] = [
   {
     id: "welcome",
     role: "coach",
-    text: "Merhaba! Bir LGS konusu, çözdüğün soru veya bugünkü çalışma planın hakkında bana yazabilirsin.",
+    text: "Merhaba! Ben Yapay Öğretmen 0.5. Bir LGS konusu, çözdüğün soru veya bugünkü çalışma planın hakkında bana yazabilirsin.",
     time: "şimdi",
   },
 ];
@@ -138,7 +137,14 @@ function readDailyQuestionCount() {
 
 function formatBytes(bytes?: number) {
   if (bytes === undefined) return "";
-  return bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(2)} GB` : `${(bytes / 1024 ** 2).toFixed(1)} MB`;
+  if (bytes < 1000) return `${Math.round(bytes)} B`;
+  if (bytes < 1_000_000) return `${(bytes / 1000).toFixed(0)} KB`;
+  return bytes >= 1_000_000_000 ? `${(bytes / 1_000_000_000).toFixed(2)} GB` : `${(bytes / 1_000_000).toFixed(1)} MB`;
+}
+
+function formatSpeed(bytesPerSecond?: number) {
+  if (!bytesPerSecond || bytesPerSecond <= 0) return "";
+  return bytesPerSecond < 1_000_000 ? `${(bytesPerSecond / 1000).toFixed(0)} KB/sn` : `${(bytesPerSecond / 1_000_000).toFixed(2)} MB/sn`;
 }
 
 function formatEta(seconds?: number) {
@@ -263,7 +269,7 @@ export default function Home() {
   const availableTopics = (subjectFilter === "Tümü" ? Object.values(topicCatalog).flat() : topicCatalog[subjectFilter] ?? []).sort((a, b) => a.localeCompare(b, "tr"));
   const profileFullName = user?.displayName?.trim() || [profileName, profileLastName].filter(Boolean).join(" ");
   const dailyProgress = Math.min(100, Math.round((questionsSolved / dailyGoal) * 100));
-  const downloadedModelProgress = aiState.totalBytes && aiState.downloadedBytes !== undefined ? Math.min(100, Math.floor(aiState.downloadedBytes / aiState.totalBytes * 100)) : undefined;
+  const downloadedModelProgress = aiState.totalBytes && aiState.downloadedBytes !== undefined ? Math.min(100, Math.floor(aiState.downloadedBytes / aiState.totalBytes * 10_000) / 100) : undefined;
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -461,29 +467,33 @@ export default function Home() {
           <button className="mobile-close" onClick={() => setIsSidebarOpen(false)} aria-label="Menüyü kapat"><X size={18} /></button>
         </div>
         <div className="brand-subtitle">8. SINIF • LGS ÇALIŞMA ALANI <span>NEH</span></div>
-        <div className={`status-pill ${aiState.status === "ready" ? "ai-ready" : "ai-offline"}`} aria-live="polite"><span className="status-dot" /> {aiState.status === "ready" ? "YEREL AI HAZIR" : aiState.status === "downloading" ? "MODEL İNDİRİLİYOR" : aiState.status === "preparing" ? "MODEL HAZIRLANIYOR" : localAiSupported() ? "YEREL QWEN3 AI • İSTEĞE BAĞLI İNDİRME" : "AI İÇİN WEBGPU GEREKLİ"}</div>
-        {(aiState.status === "downloading" || aiState.status === "preparing") && <div className="model-progress" aria-live="polite"><div className="model-progress-copy"><strong>{aiState.status === "downloading" ? "AI modeli indiriliyor" : "İndirme tamamlandı · model hazırlanıyor"}</strong>{downloadedModelProgress !== undefined && <span>%{downloadedModelProgress}</span>}</div>{downloadedModelProgress !== undefined && <div className="model-progress-track"><span style={{ width: `${downloadedModelProgress}%` }} /></div>}<small>{aiState.status === "downloading" ? `${formatBytes(aiState.downloadedBytes)}${aiState.totalBytes ? ` / ${formatBytes(aiState.totalBytes)}` : " indirildi"}${aiState.speedBytesPerSecond ? ` · ${(aiState.speedBytesPerSecond / 1024 ** 2).toFixed(2)} MB/sn` : ""}${aiState.etaSeconds ? ` · yaklaşık ${formatEta(aiState.etaSeconds)} kaldı` : ""}` : "Cihaz ve tarayıcı model belleğini hazırlıyor; bu aşama indirme yüzdesi değildir."}</small></div>}
+        <div className={`status-pill ${aiState.status === "ready" ? "ai-ready" : "ai-offline"}`} aria-live="polite"><span className="status-dot" /> {aiState.status === "ready" ? "YAPAY ÖĞRETMEN 0.5 · HAZIR" : aiState.status === "downloading" ? "YAPAY ÖĞRETMEN 0.5 · İNDİRİLİYOR" : aiState.status === "preparing" ? "YAPAY ÖĞRETMEN 0.5 · HAZIRLANIYOR" : localAiSupported() ? "YAPAY ÖĞRETMEN 0.5 · İSTEĞE BAĞLI" : "YAPAY ÖĞRETMEN 0.5 · WEBGPU GEREKLİ"}</div>
+        {(aiState.status === "downloading" || aiState.status === "preparing") && <div className="model-progress" aria-live="polite"><div className="model-progress-copy"><strong>{aiState.status === "downloading" ? "Model indiriliyor" : "İndirme tamamlandı · model hazırlanıyor"}</strong>{downloadedModelProgress !== undefined && <span>%{downloadedModelProgress}</span>}</div>{downloadedModelProgress !== undefined && <div className="model-progress-track"><span style={{ width: `${downloadedModelProgress}%` }} /></div>}<small>{aiState.status === "downloading" ? `${formatBytes(aiState.downloadedBytes)} / ${formatBytes(aiState.totalBytes)}${formatSpeed(aiState.speedBytesPerSecond) ? ` · ${formatSpeed(aiState.speedBytesPerSecond)}` : " · hız ölçülüyor"}${aiState.etaSeconds ? ` · yaklaşık ${formatEta(aiState.etaSeconds)} kaldı` : ""} · kesilirse sonraki denemede sürer` : "Cihaz ve tarayıcı model belleğini hazırlıyor; bu aşama indirme yüzdesi değildir."}</small></div>}
         <button className={`offline-toggle ${offlineMode ? "is-offline" : ""}`} type="button" aria-pressed={offlineMode} onClick={() => { const next = !offlineMode; setOfflineMode(next); localStorage.setItem("neh-offline-mode", String(next)); toast.success(next ? "Çevrimdışı çalışma açık; sorular yerel havuzdan seçilecek." : "Çevrimdışı çalışma kapalı."); }}>{offlineMode ? "ÇEVRİMDIŞI MOD AÇIK" : "ÇEVRİMDIŞI MOD KAPALI"}</button>
 
         <nav className="main-nav" aria-label="Ana menü">
           <div className="nav-caption">ÇALIŞMA ALANI</div>
-            {[
-              { label: "Koç ekranı", icon: LayoutDashboard },
-              { label: "Hedefim", icon: Target },
-              { label: "Deneme analizleri", icon: BarChart3 },
-              { label: "Çalışma araçları", icon: Clock3 },
-              { label: "Mega Akademi", icon: Sparkles },
-              { label: "Soru alanı", icon: ListChecks },
-              { label: "Hata araştırma", icon: Bug },
-              { label: "20 kapanış özelliği", icon: Check },
-            ].map(({ label, icon: Icon }) => (
-            <button key={label} className={`nav-item ${activeNav === label ? "active" : ""}`} onClick={() => { if (label === "Hedefim" || label === "Deneme analizleri") setStudentPanel(label); if (label === "Mega Akademi") setShowMega(true); if (label === "Soru alanı") document.getElementById("question-area")?.scrollIntoView({ behavior: "smooth", block: "start" }); if (label === "Hata araştırma") setShowErrorResearch(true); if (label === "20 kapanış özelliği") setShowFinal20(true); setActiveNav(label); setIsSidebarOpen(false); }}>
+          {[
+            { label: "Koç ekranı", icon: LayoutDashboard },
+            { label: "Hedefim", icon: Target },
+            { label: "Deneme analizleri", icon: BarChart3 },
+            { label: "Çalışma araçları", icon: Clock3 },
+            { label: "Mega Akademi", icon: Sparkles },
+            { label: "Soru alanı", icon: ListChecks },
+          ].map(({ label, icon: Icon }) => (
+            <button key={label} className={`nav-item ${activeNav === label ? "active" : ""}`} onClick={() => { if (label === "Hedefim" || label === "Deneme analizleri") setStudentPanel(label); if (label === "Mega Akademi") setShowMega(true); if (label === "Soru alanı") document.getElementById("question-area")?.scrollIntoView({ behavior: "smooth", block: "start" }); setActiveNav(label); setIsSidebarOpen(false); }}>
               <Icon size={17} /><span>{label}</span>{activeNav === label && <ChevronRight size={14} className="nav-arrow" />}
             </button>
           ))}
-          <div className="nav-caption nav-caption-spaced">SENİN KÜTÜPHANEN</div>
-          <button className="nav-item" onClick={() => toast.info("Kaydettiğin kartlar çok yakında burada.")}><BookOpen size={17} /><span>Konu kartlarım</span><span className="nav-count">12</span></button>
-          <button className="nav-item" onClick={() => toast.info("Çözdüğün sorular burada arşivlenecek.")}><BrainCircuit size={17} /><span>Soru arşivim</span></button>
+          <div className="nav-caption nav-caption-spaced">EK ÇALIŞMA ARAÇLARI</div>
+          {[
+            { label: "Hata araştırma", icon: Bug },
+            { label: "Sınava son 20 gün", icon: Check },
+          ].map(({ label, icon: Icon }) => (
+            <button key={label} className={`nav-item ${activeNav === label ? "active" : ""}`} onClick={() => { if (label === "Hata araştırma") setShowErrorResearch(true); if (label === "Sınava son 20 gün") setShowFinal20(true); setActiveNav(label); setIsSidebarOpen(false); }}>
+              <Icon size={17} /><span>{label}</span>{activeNav === label && <ChevronRight size={14} className="nav-arrow" />}
+            </button>
+          ))}
         </nav>
 
         <div className="sidebar-bottom">
@@ -502,7 +512,7 @@ export default function Home() {
         <header className="topbar">
           <button className="mobile-menu" onClick={() => setIsSidebarOpen(true)} aria-label="Menüyü aç"><Menu size={20} /></button>
           <div className="crumbs"><span>KOÇ EKRANI</span><ChevronRight size={14} /><strong>BUGÜN</strong></div>
-          <div className="topbar-actions"><span className="exam-countdown">LGS’YE <b>{countdown}</b></span><span className="today-date">{getTodayLabel()}</span><button className="icon-button" aria-label="Sayfa AI yardımcısı" onClick={() => setShowPageAI((value) => !value)}><Sparkles size={17} /><i className="notification-dot" /></button><button className="icon-button" aria-label="Bildirimler" onClick={() => toast.info("Bugün 2 yeni çalışma önerin var.")}><Bell size={17} /><i className="notification-dot" /></button><button className="icon-button auth-logout" onClick={() => { void logout().catch(() => toast.error("Oturum kapatılamadı.")); }} aria-label="Oturumu kapat" title={user?.email ?? "Oturumu kapat"}><LogOut size={16} /></button><Avatar /></div>
+          <div className="topbar-actions"><span className="exam-countdown">LGS’YE <b>{countdown}</b></span><span className="today-date">{getTodayLabel()}</span><button className="icon-button" aria-label="Çalışma yardımı" title="Çalışma yardımı" onClick={() => setShowPageAI((value) => !value)}><Sparkles size={17} /></button><button className="icon-button" aria-label="Bildirimler" onClick={() => toast.info("Bugün 2 yeni çalışma önerin var.")}><Bell size={17} /><i className="notification-dot" /></button><button className="icon-button auth-logout" onClick={() => { void logout().catch(() => toast.error("Oturum kapatılamadı.")); }} aria-label="Oturumu kapat" title={user?.email ?? "Oturumu kapat"}><LogOut size={16} /></button><Avatar /></div>
         </header>
 
         <section className="content-wrap">
@@ -519,7 +529,7 @@ export default function Home() {
 
           <div className="workspace-grid">
             <section className="chat-panel">
-              <div className="panel-head"><div className="panel-title"><div className="coach-avatar"><Sparkles size={17} /></div><div><div className="eyebrow">LGSKOÇ / CANLI SOHBET</div><h2>Çalışma arkadaşın burada <span className="live-pulse" /></h2></div></div><button className="more-button" aria-label="Sohbet seçenekleri"><MoreHorizontal size={19} /></button></div>
+              <div className="panel-head"><div className="panel-title"><div className="coach-avatar"><Sparkles size={17} /></div><div><div className="eyebrow">YAPAY ÖĞRETMEN 0.5</div><h2>LGS çalışma öğretmenin <span className="live-pulse" /></h2></div></div><button className="more-button" aria-label="Sohbet seçenekleri"><MoreHorizontal size={19} /></button></div>
               <div className="chat-feed">
                 <div className="day-divider"><span>BUGÜN, {getTodayLabel()}</span></div>
                 {messages.map((message) => (

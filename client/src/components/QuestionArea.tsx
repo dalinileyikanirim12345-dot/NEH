@@ -23,6 +23,18 @@ function shortExplanation(value: string) {
   return sentence.length > 180 ? `${sentence.slice(0, 177).trimEnd()}…` : sentence;
 }
 
+function modelBytes(bytes?: number) {
+  if (bytes === undefined) return "";
+  if (bytes < 1000) return `${Math.round(bytes)} B`;
+  if (bytes < 1_000_000) return `${(bytes / 1000).toFixed(0)} KB`;
+  return `${(bytes / 1_000_000).toFixed(1)} MB`;
+}
+
+function modelSpeed(bytesPerSecond?: number) {
+  if (!bytesPerSecond || bytesPerSecond <= 0) return "";
+  return bytesPerSecond < 1_000_000 ? `${(bytesPerSecond / 1000).toFixed(0)} KB/sn` : `${(bytesPerSecond / 1_000_000).toFixed(1)} MB/sn`;
+}
+
 function generatedAsQuestion(value: Awaited<ReturnType<typeof generateLocalQuestion>>): Question {
   return {
     ...value,
@@ -166,8 +178,8 @@ export default function QuestionArea({ offlineMode, onQuestionAnswered }: Props)
     }
   };
 
-  const sourceLabel = source === "online" ? "İNTERNETTEN AI" : source === "local" ? "CİHAZDA ÜRETİLDİ" : source === "bank" ? "HAZIR SORU BANKASI" : "SORU HENÜZ YÜKLENMEDİ";
-  const modelProgress = aiState.totalBytes && aiState.downloadedBytes !== undefined ? Math.min(100, Math.floor(aiState.downloadedBytes / aiState.totalBytes * 100)) : undefined;
+  const sourceLabel = source === "online" ? "CANLI SORU SERVİSİ" : source === "local" ? "YAPAY ÖĞRETMEN 0.5" : source === "bank" ? "HAZIR SORU BANKASI" : "SORU HENÜZ YÜKLENMEDİ";
+  const modelProgress = aiState.totalBytes && aiState.downloadedBytes !== undefined ? Math.min(100, Math.floor(aiState.downloadedBytes / aiState.totalBytes * 10_000) / 100) : undefined;
 
   return (
     <section id="question-area" className="question-area" aria-labelledby="question-area-title">
@@ -191,11 +203,11 @@ export default function QuestionArea({ offlineMode, onQuestionAnswered }: Props)
       </div>
       <p className="question-filter-note">Filtre değişiklikleri mevcut soruyu değiştirmez; seçtiğin filtreler “Yeni soru”ya bastığında uygulanır.</p>
 
-      {!canRequestRemote && !offlineMode && <div className="question-service-note">Bu paketli uygulama / statik site için canlı soru sunucusu yapılandırılmamış. Yeni soru önce cihazdaki AI ile denenir; model kullanılamazsa yerel bankadan seçilir. Web sürümünde ilk AI kullanımı yaklaşık 343 MB indirme isteyebilir.</div>}
+      {!canRequestRemote && !offlineMode && <div className="question-service-note">Yeni soru önce Yapay Öğretmen 0.5 ile denenir; model kullanılamazsa hazır soru bankası kullanılır. Webde model ilk kullanımda yaklaşık 343 MB indirilir; aktarım kesilirse tamamlanan parçalar korunur.</div>}
       {offlineMode && <div className="question-service-note">Çevrimdışı mod açık: sorular internet servisine gitmeden cihazdaki soru bankasından seçilir.</div>}
       {error && <div className="question-warning" role="status">{error}</div>}
 
-      {loading && <div className="question-loading" role="status"><Loader2 size={19} className="spin" /><div><strong>{aiState.status === "downloading" ? "Yerel AI modeli indiriliyor" : aiState.status === "preparing" ? "AI modeli hazırlanıyor" : "Soru hazırlanıyor"}</strong><span>{aiState.status === "downloading" && modelProgress !== undefined ? `%${modelProgress} · ${((aiState.downloadedBytes ?? 0) / 1024 ** 2).toFixed(1)} MB indirildi` : "Bu sırada yeni soruyu yüklemen gerekmiyor; hazır olunca burada görünecek."}</span>{modelProgress !== undefined && aiState.status === "downloading" && <div className="question-model-progress"><i style={{ width: `${modelProgress}%` }} /></div>}</div></div>}
+      {loading && <div className="question-loading" role="status"><Loader2 size={19} className="spin" /><div><strong>{aiState.status === "downloading" ? "Yapay Öğretmen 0.5 indiriliyor" : aiState.status === "preparing" ? "Model hazırlanıyor" : "Soru hazırlanıyor"}</strong><span>{aiState.status === "downloading" && modelProgress !== undefined ? `%${modelProgress} · ${modelBytes(aiState.downloadedBytes)} / ${modelBytes(aiState.totalBytes)}${modelSpeed(aiState.speedBytesPerSecond) ? ` · ${modelSpeed(aiState.speedBytesPerSecond)}` : " · hız ölçülüyor"}${aiState.etaSeconds ? ` · yaklaşık ${Math.ceil(aiState.etaSeconds / 60)} dk kaldı` : ""}` : "Bu sırada yeni soruyu yüklemen gerekmiyor; hazır olunca burada görünecek."}</span>{modelProgress !== undefined && aiState.status === "downloading" && <div className="question-model-progress"><i style={{ width: `${modelProgress}%` }} /></div>}</div></div>}
 
       {question && !loading ? <div className="question-card">
         <div className="question-card-meta"><span>{question.subject} · {question.topic}</span><span>{question.difficulty}</span></div>
@@ -209,7 +221,7 @@ export default function QuestionArea({ offlineMode, onQuestionAnswered }: Props)
       </div> : !loading && <div className="question-empty"><div className="question-empty-icon"><BookOpen size={21} /></div><div><strong>Hazır olduğunda ilk sorunu yükle</strong><span>Henüz soru getirilmedi. Sorular kendiliğinden değişmez veya açılmaz.</span></div></div>}
 
       <div className="question-area-footer">
-        <div><span>{source === "online" ? "Canlı AI servisi" : source === "local" ? "Yerel model" : source === "bank" ? "500 soruluk gömülü havuz" : "Çevrimdışı hazırlık"}</span><small>Yanlış yanıtta çözüm tamamlanmadan yeni soruya geçiş kilitlidir.</small></div>
+        <div><span>{source === "online" ? "Canlı soru servisi" : source === "local" ? "Yapay Öğretmen 0.5" : source === "bank" ? "500 soruluk soru havuzu" : "Çevrimdışı hazırlık"}</span><small>Yanlış yanıtta çözüm tamamlanmadan yeni soruya geçiş kilitlidir.</small></div>
         <button type="button" className="question-pack-button" onClick={() => { const count = savePack(); if (count) setError(`${count} soru bu cihazda çevrimdışı kullanıma kaydedildi.`); }}><Download size={14} />{offlinePackReady ? `${OFFLINE_PACK_SIZE} soru çevrimdışı hazır` : `${OFFLINE_PACK_SIZE} soruyu kaydet`}</button>
       </div>
     </section>

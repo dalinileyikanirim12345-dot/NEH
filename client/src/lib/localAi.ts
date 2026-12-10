@@ -1,10 +1,13 @@
 import type { Conversation, Engine, Message } from "@litert-lm/core";
+import { createResumableModelStream } from "./modelDownload";
 
 const MODEL_URL = "https://huggingface.co/litert-community/Qwen3-0.6B/resolve/8d42ab5f1db14cad987fac57aeb17d070f9e180d/Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm?download=true";
+const MODEL_SIZE_BYTES = 343_490_560;
 const MODEL_CACHE_NAME = "neh-litert-model-v2";
+const MODEL_PART_CACHE_NAME = "neh-litert-model-parts-v3";
 const PREVIOUS_MODEL_CACHE_NAME = "neh-litert-model-v1";
 const MODEL_APPROVAL_KEY = "neh-local-model-approved-v2";
-const SYSTEM_PROMPT = `Sen NEH Öğrenci Hayatı uygulamasının LGS çalışma koçusun. Türkçe, sade ve 8. sınıf öğrencisine uygun konuş. Sorulara doğrudan, kısa ve öğretici yanıt ver. Bilmediğin müfredat bilgisini uydurma. Matematik çözümlerinde adımları kontrol et.`;
+const SYSTEM_PROMPT = `Sen Yapay Öğretmen 0.5'sin; NEH Öğrenci Hayatı uygulamasının LGS çalışma öğretmenisin. Türkçe, sade ve 8. sınıf öğrencisine uygun konuş. Sorulara doğrudan, kısa ve öğretici yanıt ver. Bilmediğin müfredat bilgisini uydurma. Matematik çözümlerinde adımları kontrol et.`;
 
 export type LocalAiStatus = "idle" | "downloading" | "preparing" | "ready" | "error";
 export type LocalAiSnapshot = { status: LocalAiStatus; downloadedBytes?: number; totalBytes?: number; speedBytesPerSecond?: number; etaSeconds?: number; error?: string };
@@ -31,70 +34,59 @@ export function localAiSupported() {
   return typeof navigator !== "undefined" && "gpu" in navigator && Boolean(globalThis.isSecureContext);
 }
 
-function withMeasuredProgress(response: Response): ReadableStream<Uint8Array> {
-  if (!response.body) throw new Error("Tarayıcı model dosyasını akış olarak sunamadı.");
-  const length = Number(response.headers.get("content-length"));
-  const totalBytes = Number.isFinite(length) && length > 0 ? length : undefined;
-  const startedAt = performance.now();
-  let downloadedBytes = 0;
-  let lastUpdate = 0;
-  return response.body.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
-    transform(chunk, controller) {
-      downloadedBytes += chunk.byteLength;
-      const now = performance.now();
-      if (now - lastUpdate >= 350) {
-        const elapsed = (now - startedAt) / 1000;
-        const speedBytesPerSecond = elapsed > 0 ? downloadedBytes / elapsed : undefined;
-        const remaining = totalBytes && speedBytesPerSecond ? (totalBytes - downloadedBytes) / speedBytesPerSecond : undefined;
-        setState({ status: "downloading", downloadedBytes, totalBytes, speedBytesPerSecond, etaSeconds: remaining && remaining > 0 && remaining < 7 * 86400 ? remaining : undefined });
-        lastUpdate = now;
-      }
-      controller.enqueue(chunk);
-    },
-    flush() { setState({ status: "preparing", downloadedBytes, totalBytes }); },
-  }));
-}
-
 async function getEngine() {
   if (!localAiSupported()) {
     throw new Error("Bu cihaz veya tarayıcı WebGPU desteklemiyor. Güncel Chrome/Edge deneyin. Hazır soru bankası çevrimdışı kullanılabilir.");
   }
   const bundledModelUrl = import.meta.env.VITE_BUNDLED_MODEL_URL as string | undefined;
   if (!bundledModelUrl && !localStorage.getItem(MODEL_APPROVAL_KEY)) {
-    const approved = window.confirm("Qwen3-0.6B INT4 yerel AI modeli yaklaşık 343 MB veri indirir ve cihazda ek bellek kullanır. İndirme yalnızca şimdi onay verirsen başlar. Devam edilsin mi?");
+    const approved = window.confirm("Yapay Öğretmen 0.5 modeli yaklaşık 343 MB veri indirir ve cihazda ek bellek kullanır. İndirme yalnızca şimdi onay verirsen başlar. Devam edilsin mi?");
     if (!approved) throw new Error("Model indirilmedi. Hazır soru bankasını çevrimdışı kullanabilir veya daha sonra AI modelini indirebilirsin.");
     localStorage.setItem(MODEL_APPROVAL_KEY, "true");
     if ("caches" in window) await caches.delete(PREVIOUS_MODEL_CACHE_NAME).catch(() => false);
   }
   if (!enginePromise) {
-    setState({ status: "downloading", downloadedBytes: 0 });
+    setState({ status: "downloading", downloadedBytes: 0, totalBytes: MODEL_SIZE_BYTES });
     enginePromise = (async () => {
       try {
         const bundled = bundledModelUrl;
         let response: Response | undefined;
-        let cacheWrite: Promise<void> = Promise.resolve();
         if (!bundled && "caches" in window) {
           try {
             const cache = await caches.open(MODEL_CACHE_NAME);
             response = await cache.match(MODEL_URL);
-            if (response?.body) setState({ status: "preparing" });
+            if (response?.body) setState({ status: "preparing", downloadedBytes: MODEL_SIZE_BYTES, totalBytes: MODEL_SIZE_BYTES });
           } catch { /* Browser cache can be disabled or out of space. */ }
         }
         if (!response) {
-          response = await fetch(bundled || MODEL_URL, { cache: "force-cache" });
-          if (!response.ok) throw new Error(`Model dosyası alınamadı (HTTP ${response.status}).`);
-          const length = Number(response.headers.get("content-length"));
-          if (length > 0) setState({ status: "downloading", downloadedBytes: 0, totalBytes: length });
-          if (!bundled && "caches" in window) {
-            cacheWrite = caches.open(MODEL_CACHE_NAME).then((cache) => cache.put(MODEL_URL, response!.clone())).catch(() => undefined);
+          if (bundled) {
+            response = await fetch(bundled, { cache: "force-cache" });
+            if (!response.ok) throw new Error(`Paket içindeki model alınamadı (HTTP ${response.status}).`);
+            setState({ status: "preparing" });
+          } else {
+            let partCache: Cache | undefined;
+            if ("caches" in window) {
+              try { partCache = await caches.open(MODEL_PART_CACHE_NAME); } catch { /* Use streamed ranges without persistence. */ }
+            }
+            const modelStream = createResumableModelStream({
+              url: MODEL_URL,
+              totalBytes: MODEL_SIZE_BYTES,
+              chunkBytes: 8 * 1024 * 1024,
+              concurrency: 4,
+              cache: partCache,
+              onProgress: (progress) => setState({ status: "downloading", ...progress }),
+            });
+            const measured = modelStream.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
+              transform(chunk, controller) { controller.enqueue(chunk); },
+              flush() { setState({ status: "preparing", downloadedBytes: MODEL_SIZE_BYTES, totalBytes: MODEL_SIZE_BYTES }); },
+            }));
+            response = new Response(measured);
           }
-          response = new Response(withMeasuredProgress(response), { headers: response.headers });
         }
         const model = response.body;
         if (!model) throw new Error("Model akışı kullanılamıyor.");
         const { Engine } = await import("@litert-lm/core");
         const engine = await Engine.create({ model, mainExecutorSettings: { maxNumTokens: 2048 } });
-        await cacheWrite;
         if (!bundled && "caches" in window) await caches.delete(PREVIOUS_MODEL_CACHE_NAME).catch(() => false);
         setState({ status: "ready" });
         return engine;
@@ -102,7 +94,7 @@ async function getEngine() {
         enginePromise = undefined;
         const message = error instanceof Error ? error.message : String(error);
         setState({ status: "error", error: message });
-        throw new Error(`Yerel model yüklenemedi. İnternet bağlantısını, boş depolama alanını ve WebGPU desteğini kontrol et. ${message}`);
+        throw new Error(`Yapay Öğretmen 0.5 yüklenemedi. İnternet bağlantısını, boş depolama alanını ve WebGPU desteğini kontrol et. İndirme kesildiyse sonraki denemede tamamlanan parçalar korunur. ${message}`);
       }
     })();
   }
