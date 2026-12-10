@@ -628,6 +628,16 @@ h1 em { color: var(--cyan); }
 .auth-step { color: #63e6e2; font-size: 9px; letter-spacing: 1.35px; }
 .auth-heading h2 { margin: 12px 0 8px; color: #f1f7f8; font-size: clamp(25px, 3vw, 32px); font-weight: 700; letter-spacing: -1.1px; }
 .auth-heading p { margin: 0; color: #83969d; font-size: 12px; line-height: 1.6; }
+.auth-method-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin: 0 0 17px; }
+.auth-method-switch button { min-height: 39px; display: flex; align-items: center; justify-content: center; gap: 7px; color: #8ba0a5; border: 1px solid rgba(152,178,198,.16); border-radius: 9px; background: rgba(6,12,17,.48); font-size: 10px; font-weight: 700; }
+.auth-method-switch button:hover, .auth-method-switch button.active { color: #c7fff6; border-color: rgba(99,230,226,.4); background: rgba(99,230,226,.075); }
+.auth-recaptcha { min-height: 78px; overflow-x: auto; }
+.auth-google-button { min-height: 45px; display: flex; align-items: center; justify-content: center; gap: 10px; color: #d5e1e3; border: 1px solid rgba(152,178,198,.2); border-radius: 10px; background: rgba(255,255,255,.035); font-size: 11px; font-weight: 700; transition: background .15s, border-color .15s; }
+.auth-google-button:hover:not(:disabled) { border-color: rgba(152,178,198,.38); background: rgba(255,255,255,.075); }
+.auth-google-button:disabled { opacity: .6; cursor: wait; }
+.auth-google-mark { width: 21px; height: 21px; display: grid; place-items: center; color: #4285f4; border-radius: 50%; background: #fff; font: 800 14px Arial, sans-serif; }
+.auth-resend-code { justify-self: end; margin-top: -13px; padding: 3px 0; color: #8ddbd2; background: transparent; font-size: 10px; }
+.auth-resend-code:hover { color: #c8fff5; text-decoration: underline; text-underline-offset: 3px; }
 .auth-form { display: grid; gap: 18px; }
 .auth-form > label { display: grid; gap: 8px; color: #bac9cc; font-size: 11px; font-weight: 650; }
 .auth-input-wrap { min-height: 49px; display: flex; align-items: center; gap: 11px; padding: 0 13px; color: #6f8a90; border: 1px solid rgba(152,178,198,.16); border-radius: 10px; background: rgba(6,12,17,.7); transition: border-color .17s, box-shadow .17s, background .17s; }
@@ -684,3 +694,16 @@ h1 em { color: var(--cyan); }
 .auth-offline-guest { width: 100%; min-height: 43px; margin-top: 12px; padding: 10px 12px; color: #a9c7c7; border: 1px solid rgba(99,230,226,.2); border-radius: 9px; background: rgba(99,230,226,.045); font-size: 10px; font-weight: 700; transition: border-color .16s, background .16s, color .16s; }
 .auth-offline-guest:hover { color: #d9fffb; border-color: rgba(99,230,226,.46); background: rgba(99,230,226,.09); }
 .auth-offline-note { margin: 7px 0 0; color: #647a80; font-size: 9px; line-height: 1.5; text-align: center; }
+
+.auth-form .auth-name-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.auth-form .auth-name-grid > label { display: grid; min-width: 0; gap: 8px; color: #bac9cc; font-size: 11px; font-weight: 650; }
+.auth-form .auth-name-grid .auth-input-wrap { gap: 8px; padding: 0 10px; }
+.auth-form .auth-name-grid .auth-input-wrap input { font-size: 11px; }
+.auth-form .auth-human-check { display: flex; align-items: center; gap: 10px; min-height: 45px; margin-top: -4px; padding: 9px 12px; color: #c0d0d1; border: 1px solid rgba(152,178,198,.16); border-radius: 9px; background: rgba(6,12,17,.55); font-size: 11px; cursor: pointer; }
+.auth-human-check input { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; }
+.auth-human-box { display: grid; place-items: center; width: 21px; height: 21px; flex: 0 0 21px; color: #071114; border: 1px solid rgba(152,178,198,.36); border-radius: 5px; background: rgba(6,12,17,.8); }
+.auth-human-check input:checked + .auth-human-box { border-color: #63e6e2; background: #63e6e2; }
+.auth-human-check input:focus-visible + .auth-human-box { outline: 3px solid rgba(99,230,226,.28); outline-offset: 2px; }
+.auth-human-check:has(input:checked) { border-color: rgba(99,230,226,.38); background: rgba(99,230,226,.045); }
+@media (max-width: 420px) { .auth-form .auth-name-grid { grid-template-columns: 1fr; } }
+.auth-form > .auth-human-check { display: flex; align-items: center; gap: 10px; min-height: 45px; margin-top: -4px; padding: 9px 12px; color: #c0d0d1; border: 1px solid rgba(152,178,198,.16); border-radius: 9px; background: rgba(6,12,17,.55); font-size: 11px; cursor: pointer; }

@@ -67,6 +67,10 @@ const modes: Array<{ id: Mode; label: string; icon: typeof Send }> = [
   { id: "solve", label: "Soru çöz", icon: ListChecks },
 ];
 
+const bundledModel = Boolean(import.meta.env.VITE_BUNDLED_MODEL_URL);
+const localModelName = bundledModel ? "Qwen3-1.7B" : "Qwen3-0.6B";
+const localModelDownloadHint = bundledModel ? "paketli uygulamada AI modeli uygulamayla birlikte gelir" : "AI modeli isteğe bağlı olarak ilk kullanımda yaklaşık 343 MB indirir";
+
 const gifCatalog = [
   { id: "laugh", title: "Kahkaha", label: "HAHA TAM BENLİK", tone: "yellow", tags: "kahkaha gülmek komik", src: publicAsset("gifs/laughing-cat.gif") },
   { id: "clap", title: "Alkışlayan kedi", label: "İŞTE BU", tone: "blue", tags: "alkış aferin bravo kedi", src: publicAsset("gifs/clapping-cat.gif") },
@@ -245,8 +249,9 @@ export default function Home() {
   const [difficultyFilter, setDifficultyFilter] = useState("Tümü");
   const [paletteName, setPaletteName] = useState<keyof typeof palettes>(() => (localStorage.getItem("lgskoc-palette") as keyof typeof palettes) || "Derin Mavi");
   const [countdown, setCountdown] = useState("");
-  const [profileName, setProfileName] = useState(() => localStorage.getItem("oh-profile-name") || "");
-  const [showOnboarding, setShowOnboarding] = useState(() => !localStorage.getItem("oh-profile-name"));
+  const [profileName, setProfileName] = useState(() => user?.displayName?.trim().split(/\s+/)[0] || localStorage.getItem("oh-profile-name") || "");
+  const [profileLastName] = useState(() => user?.displayName?.trim().split(/\s+/).slice(1).join(" ") || localStorage.getItem("oh-profile-last-name") || "");
+  const [showOnboarding, setShowOnboarding] = useState(() => !user?.displayName?.trim() && !localStorage.getItem("oh-profile-name"));
   const [showMega, setShowMega] = useState(false);
   const [showPageAI, setShowPageAI] = useState(false);
   const [showErrorResearch, setShowErrorResearch] = useState(false);
@@ -255,6 +260,7 @@ export default function Home() {
   const recognitionRef = useRef<any>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const availableTopics = (subjectFilter === "Tümü" ? Object.values(topicCatalog).flat() : topicCatalog[subjectFilter] ?? []).sort((a, b) => a.localeCompare(b, "tr"));
+  const profileFullName = user?.displayName?.trim() || [profileName, profileLastName].filter(Boolean).join(" ");
   const dailyProgress = Math.min(100, Math.round((questionsSolved / dailyGoal) * 100));
   const downloadedModelProgress = aiState.totalBytes && aiState.downloadedBytes !== undefined ? Math.min(100, Math.floor(aiState.downloadedBytes / aiState.totalBytes * 100)) : undefined;
 
@@ -484,7 +490,7 @@ export default function Home() {
             <div><span className="metric-label">ÇALIŞMA SERİSİ</span><strong>8 gün</strong></div>
             <span className="streak-up">+2</span>
           </div>
-          <div className="profile-row"><Avatar small /><div className="profile-copy"><strong>{profileName || "Öğrenci"}</strong><span>8. sınıf • LGS 2027</span><select className="palette-select" aria-label="Tema paleti" value={paletteName} onChange={(event) => setPaletteName(event.target.value as keyof typeof palettes)}>{Object.keys(palettes).map((name) => <option key={name}>{name}</option>)}</select></div><MoreHorizontal size={17} /></div>
+          <div className="profile-row"><Avatar small /><div className="profile-copy"><strong>{profileFullName || "Öğrenci"}</strong><span>8. sınıf • LGS 2027</span><select className="palette-select" aria-label="Tema paleti" value={paletteName} onChange={(event) => setPaletteName(event.target.value as keyof typeof palettes)}>{Object.keys(palettes).map((name) => <option key={name}>{name}</option>)}</select></div><MoreHorizontal size={17} /></div>
         </div>
       </aside>
 
@@ -536,7 +542,7 @@ export default function Home() {
                     <label>Zorluk<select value={difficultyFilter} onChange={(event) => { const value = event.target.value; setDifficultyFilter(value); void pickQuestion(subjectFilter, topicFilter, value); }}><option>Tümü</option><option>Kolay</option><option>Orta</option><option>Zor</option></select></label>
                     <button type="button" className="new-question-button" disabled={isQuestionLoading} onClick={() => { void pickQuestion(); }}>{isQuestionLoading ? "Soru hazırlanıyor…" : "Yeni soru"}</button>
                   </div>
-                  <div className="solve-question">{isQuestionLoading ? aiState.status === "downloading" ? `Qwen3-1.7B indiriliyor: ${formatBytes(aiState.downloadedBytes)}${aiState.totalBytes ? ` / ${formatBytes(aiState.totalBytes)}` : ""}.` : "Cihazda soru hazırlanıyor…" : currentQuestion ? studentQuestionText(draft.trim() || currentQuestion.question) : "Yeni soru seç. Hazır soru havuzu internet olmadan da çalışır; AI modeli isteğe bağlı olarak ilk kullanımda yaklaşık 932 MB indirir."}</div>
+                  <div className="solve-question">{isQuestionLoading ? aiState.status === "downloading" ? `${localModelName} indiriliyor: ${formatBytes(aiState.downloadedBytes)}${aiState.totalBytes ? ` / ${formatBytes(aiState.totalBytes)}` : ""}.` : "Cihazda soru hazırlanıyor…" : currentQuestion ? studentQuestionText(draft.trim() || currentQuestion.question) : `Yeni soru seç. Hazır soru havuzu internet olmadan da çalışır; ${localModelDownloadHint}.`}</div>
                   {currentQuestion && <div className="solve-options" role="radiogroup" aria-label="Cevap seçenekleri">
                     {currentQuestion.options.map((option) => <button key={option.id} className={`solve-option ${selectedChoice === option.id ? "selected" : ""}`} onClick={() => setSelectedChoice(option.id)} role="radio" aria-checked={selectedChoice === option.id}><span className="option-letter">{option.id}</span><span>{studentQuestionText(option.text)}</span>{selectedChoice === option.id && <Check size={15} />}</button>)}
                   </div>}
@@ -571,7 +577,7 @@ export default function Home() {
       {showErrorResearch && <ErrorResearchPanel onClose={() => { setShowErrorResearch(false); setActiveNav("Koç ekranı"); }} />}
       {showFinal20 && <Final20Panel onClose={() => { setShowFinal20(false); setActiveNav("Koç ekranı"); }} onPrompt={(prompt) => { setShowFinal20(false); setActiveNav("Koç ekranı"); handleQuickAction(prompt); }} />}
       {showPageAI && <PageAI page={activeNav} onClose={() => setShowPageAI(false)} />}
-      {showOnboarding && <div className="onboarding-overlay" role="dialog" aria-modal="true" aria-labelledby="onboarding-title"><form className="onboarding-card" onSubmit={(event) => { event.preventDefault(); const form = new FormData(event.currentTarget); const name = String(form.get("name") || "").trim(); if (!name) return; localStorage.setItem("oh-profile-name", name); localStorage.setItem("oh-profile-grade", String(form.get("grade") || "8. sınıf")); localStorage.setItem("oh-profile-goal", String(form.get("goal") || "LGS")); setProfileName(name); setShowOnboarding(false); toast.success(`Hoş geldin ${name}! Koçun artık sana isminle seslenecek.`); }}><div className="onboarding-kicker">ÖĞRENCİ HAYATI / NEH</div><h2 id="onboarding-title">Koçunu sana göre hazırlayalım</h2><p>Adını yaz; bundan sonra koçun sana “Nadi” diye değil, kendi adınla seslensin.</p><label>Adın<input name="name" autoFocus defaultValue={profileName} placeholder="Örn. Eren" maxLength={40} required /></label><label>Sınıfın<select name="grade" defaultValue="8. sınıf"><option>8. sınıf</option></select></label><label>Hedefin<select name="goal" defaultValue="LGS"><option>LGS</option><option>Netlerini artırmak</option><option>Düzenli çalışmak</option></select></label><button className="onboarding-submit" type="submit">Koçumu başlat</button><small>Bilgilerin bu cihazda saklanır; istediğinde tarayıcı verilerini sıfırlayabilirsin.</small></form></div>}
+      {showOnboarding && <div className="onboarding-overlay" role="dialog" aria-modal="true" aria-labelledby="onboarding-title"><form className="onboarding-card" onSubmit={(event) => { event.preventDefault(); const form = new FormData(event.currentTarget); const name = String(form.get("name") || "").trim(); if (!name) return; localStorage.setItem("oh-profile-name", name); localStorage.setItem("oh-profile-grade", String(form.get("grade") || "8. sınıf")); localStorage.setItem("oh-profile-goal", String(form.get("goal") || "LGS")); setProfileName(name); setShowOnboarding(false); toast.success(`Hoş geldin ${name}! Koçun artık sana isminle seslenecek.`); }}><div className="onboarding-kicker">ÖĞRENCİ HAYATI / NEH</div><h2 id="onboarding-title">Koçunu sana göre hazırlayalım</h2><p>Koçun sana hangi adla seslensin?</p><label>Adın<input name="name" autoFocus defaultValue={profileName} placeholder="Örn. Eren" maxLength={40} required /></label><label>Sınıfın<select name="grade" defaultValue="8. sınıf"><option>8. sınıf</option></select></label><label>Hedefin<select name="goal" defaultValue="LGS"><option>LGS</option><option>Netlerini artırmak</option><option>Düzenli çalışmak</option></select></label><button className="onboarding-submit" type="submit">Koçumu başlat</button><small>Bilgilerin bu cihazda saklanır; istediğinde tarayıcı verilerini sıfırlayabilirsin.</small></form></div>}
     </div>
   );
 }

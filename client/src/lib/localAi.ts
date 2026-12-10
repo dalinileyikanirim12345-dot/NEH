@@ -1,6 +1,9 @@
 import type { Conversation, Engine, Message } from "@litert-lm/core";
 
-const MODEL_URL = "https://huggingface.co/litert-community/Qwen3-1.7B/resolve/3e71fdc616e563401dead2e0992fbf39c79390f6/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm?download=true";
+const MODEL_URL = "https://huggingface.co/litert-community/Qwen3-0.6B/resolve/8d42ab5f1db14cad987fac57aeb17d070f9e180d/Qwen3-0.6B_dynamic_wi4b32_afp32.litertlm?download=true";
+const MODEL_CACHE_NAME = "neh-litert-model-v2";
+const PREVIOUS_MODEL_CACHE_NAME = "neh-litert-model-v1";
+const MODEL_APPROVAL_KEY = "neh-local-model-approved-v2";
 const SYSTEM_PROMPT = `Sen NEH Öğrenci Hayatı uygulamasının LGS çalışma koçusun. Türkçe, sade ve 8. sınıf öğrencisine uygun konuş. Sorulara doğrudan, kısa ve öğretici yanıt ver. Bilmediğin müfredat bilgisini uydurma. Matematik çözümlerinde adımları kontrol et.`;
 
 export type LocalAiStatus = "idle" | "downloading" | "preparing" | "ready" | "error";
@@ -56,21 +59,23 @@ async function getEngine() {
   if (!localAiSupported()) {
     throw new Error("Bu cihaz veya tarayıcı WebGPU desteklemiyor. Güncel Chrome/Edge deneyin. Hazır soru bankası çevrimdışı kullanılabilir.");
   }
-  if (!localStorage.getItem("neh-local-model-approved")) {
-    const approved = window.confirm("Qwen3-1.7B INT4 yerel AI modeli yaklaşık 932 MB veri indirir ve cihazda ek bellek kullanır. İndirme yalnızca şimdi onay verirsen başlar. Devam edilsin mi?");
+  const bundledModelUrl = import.meta.env.VITE_BUNDLED_MODEL_URL as string | undefined;
+  if (!bundledModelUrl && !localStorage.getItem(MODEL_APPROVAL_KEY)) {
+    const approved = window.confirm("Qwen3-0.6B INT4 yerel AI modeli yaklaşık 343 MB veri indirir ve cihazda ek bellek kullanır. İndirme yalnızca şimdi onay verirsen başlar. Devam edilsin mi?");
     if (!approved) throw new Error("Model indirilmedi. Hazır soru bankasını çevrimdışı kullanabilir veya daha sonra AI modelini indirebilirsin.");
-    localStorage.setItem("neh-local-model-approved", "true");
+    localStorage.setItem(MODEL_APPROVAL_KEY, "true");
+    if ("caches" in window) await caches.delete(PREVIOUS_MODEL_CACHE_NAME).catch(() => false);
   }
   if (!enginePromise) {
     setState({ status: "downloading", downloadedBytes: 0 });
     enginePromise = (async () => {
       try {
-        const bundled = import.meta.env.VITE_BUNDLED_MODEL_URL as string | undefined;
+        const bundled = bundledModelUrl;
         let response: Response | undefined;
         let cacheWrite: Promise<void> = Promise.resolve();
         if (!bundled && "caches" in window) {
           try {
-            const cache = await caches.open("neh-litert-model-v1");
+            const cache = await caches.open(MODEL_CACHE_NAME);
             response = await cache.match(MODEL_URL);
             if (response?.body) setState({ status: "preparing" });
           } catch { /* Browser cache can be disabled or out of space. */ }
@@ -81,7 +86,7 @@ async function getEngine() {
           const length = Number(response.headers.get("content-length"));
           if (length > 0) setState({ status: "downloading", downloadedBytes: 0, totalBytes: length });
           if (!bundled && "caches" in window) {
-            cacheWrite = caches.open("neh-litert-model-v1").then((cache) => cache.put(MODEL_URL, response!.clone())).catch(() => undefined);
+            cacheWrite = caches.open(MODEL_CACHE_NAME).then((cache) => cache.put(MODEL_URL, response!.clone())).catch(() => undefined);
           }
           response = new Response(withMeasuredProgress(response), { headers: response.headers });
         }
@@ -90,6 +95,7 @@ async function getEngine() {
         const { Engine } = await import("@litert-lm/core");
         const engine = await Engine.create({ model, mainExecutorSettings: { maxNumTokens: 2048 } });
         await cacheWrite;
+        if (!bundled && "caches" in window) await caches.delete(PREVIOUS_MODEL_CACHE_NAME).catch(() => false);
         setState({ status: "ready" });
         return engine;
       } catch (error) {
