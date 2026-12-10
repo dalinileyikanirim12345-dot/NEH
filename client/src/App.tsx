@@ -9,7 +9,8 @@ import { ThemeProvider } from "./contexts/ThemeContext";
 import Home from "./pages/Home";
 
 function Router() {
-  const routeBase = (import.meta.env.VITE_ROUTER_BASE ?? "").replace(/\/$/, "");
+  const configuredBase = import.meta.env.VITE_ROUTER_BASE ?? import.meta.env.BASE_URL;
+  const routeBase = configuredBase.startsWith("/") ? configuredBase.replace(/\/$/, "") : "";
   return (
     <WouterRouter base={routeBase}>
       <Switch>
