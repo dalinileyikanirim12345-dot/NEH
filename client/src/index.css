@@ -865,6 +865,9 @@ h1 em { color: var(--cyan); }
 .community-promo-card { min-width:0; padding:15px; border:1px solid rgba(177,220,230,.12); border-radius:12px; background:rgba(6,13,18,.62); }
 .community-promo-card h3 { margin:7px 0 5px; color:#e7f2f1; font-size:13px; }
 .community-promo-card > p { min-height:35px; font-size:10px; }
+.community-ad-area { min-height:90px; margin-top:12px; padding:13px 15px; display:flex; flex-direction:column; justify-content:center; gap:7px; border:1px solid rgba(177,220,230,.12); border-radius:12px; background:rgba(6,13,18,.48); }
+.community-ad-area .community-card-kicker { color:#91a5a8; }
+.community-ad-area p { margin:0; color:#718689; font-size:9px; line-height:1.5; }
 .community-action-list { display:grid; gap:7px; margin-top:14px; }
 .community-action-button { display:flex; align-items:center; gap:8px; min-height:36px; padding:8px 9px; color:#d6e3e2; border:1px solid rgba(177,220,230,.13); border-radius:8px; background:rgba(177,220,230,.045); font-size:10px; text-align:left; text-decoration:none; cursor:pointer; }
 .community-action-button:hover { border-color:rgba(99,230,226,.3); background:rgba(99,230,226,.08); }

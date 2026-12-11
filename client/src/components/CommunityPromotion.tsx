@@ -1,10 +1,37 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowUpRight, Award, Copy, ExternalLink, Share2, Star, Trophy } from "lucide-react";
 import { toast } from "sonner";
 import { isWebDistribution } from "../lib/platform";
 
 const STORAGE_KEY = "neh-community-points-v1";
 const SHARE_URL = "https://dalinileyikanirim12345-dot.github.io/NEH/";
+const ADSENSE_CLIENT = "ca-pub-7791441496901644";
+const ADSENSE_SCRIPT_ID = "neh-web-only-adsense";
+
+function WebAdSenseArea() {
+  useEffect(() => {
+    if (!isWebDistribution() || document.getElementById(ADSENSE_SCRIPT_ID)) return;
+
+    const script = document.createElement("script");
+    script.id = ADSENSE_SCRIPT_ID;
+    script.async = true;
+    script.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_CLIENT}`;
+    script.crossOrigin = "anonymous";
+    document.head.appendChild(script);
+
+    return () => {
+      script.remove();
+      document.querySelectorAll(".google-auto-placed, ins.adsbygoogle, iframe[id^='google_ads_iframe']").forEach((ad) => ad.remove());
+    };
+  }, []);
+
+  return (
+    <aside className="community-ad-area" aria-label="Reklam alanı">
+      <span className="community-card-kicker">REKLAM</span>
+      <p>Google AdSense reklamları uygun olduğunda bu web sürümünde gösterilebilir.</p>
+    </aside>
+  );
+}
 
 type CommunityState = { points: number; shared: boolean; copied: boolean };
 
@@ -127,6 +154,8 @@ export default function CommunityPromotion() {
           <a className="community-github-link" href="https://github.com/dalinileyikanirim12345-dot/NEH/stargazers" target="_blank" rel="noopener noreferrer">GitHub destekçilerini gör <ArrowUpRight size={14} /></a>
         </div>
       </div>
+
+      <WebAdSenseArea />
 
       <p className="community-promo-note">Puanlar bu tarayıcıda saklanan tanıtım rozetleridir; gerçek paylaşım veya GitHub yıldızı doğrulanmaz. Kişisel puanın başka kullanıcılara gönderilmez.</p>
     </section>
