@@ -1,3 +1,5 @@
+import { additionalQuestionBank } from "./additionalQuestionBank";
+
 export type QuestionOption = { id: string; text: string };
 export type Question = {
   id: string;
@@ -81,7 +83,7 @@ const englishQuestions: Question[] = Array.from({ length: 84 }, (_, index) => { 
 
 const religionQuestions: Question[] = Array.from({ length: 80 }, (_, index) => { const topics = ["Zekât ve sadaka", "Kader inancı", "Hz. Muhammed'in örnekliği", "Kur'an-ı Kerim", "Din ve hayat"]; const type = index % topics.length; const answers = ["Paylaşma ve yardımlaşma", "Sorumluluk ve özgür irade", "Güzel ahlak", "Doğru bilgi ve rehberlik", "Ahlaklı davranış"]; return { id: `din-${index + 1}`, grade: "8. sınıf", subject: "Din Kültürü", topic: topics[type], difficulty: difficulty(index), question: `${topics[type]} ünitesinde aşağıdakilerden hangisi doğrudur?`, options: textOptions(answers[type], ["Bencillik", "Önyargı", "Sorumsuzluk"]), answer: "A", explanation: `${topics[type]} konusu ${answers[type]} ile açıklanır.` }; });
 
-const rawQuestionBank: Question[] = [...mathQuestions, ...turkishQuestions, ...scienceQuestions, ...socialQuestions, ...englishQuestions, ...religionQuestions];
+const rawQuestionBank: Question[] = [...mathQuestions, ...turkishQuestions, ...scienceQuestions, ...socialQuestions, ...englishQuestions, ...religionQuestions, ...additionalQuestionBank];
 const answerLabels = ["A", "B", "C", "D"];
 export const questionBank: Question[] = rawQuestionBank.map((question, index) => {
   const correct = question.options.find((option) => option.id === question.answer) ?? question.options[0];
@@ -94,4 +96,4 @@ export const questionBank: Question[] = rawQuestionBank.map((question, index) =>
     answer: answerLabels[answerPosition],
   };
 });
-if (questionBank.length !== 500) throw new Error(`LGSKoç soru havuzu 500 soru olmalı: ${questionBank.length}`);
+if (questionBank.length !== 600) throw new Error(`LGSKoç soru havuzu 600 soru olmalı: ${questionBank.length}`);

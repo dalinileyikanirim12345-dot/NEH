@@ -221,7 +221,7 @@ export default function QuestionArea({ offlineMode, onQuestionAnswered }: Props)
       </div> : !loading && <div className="question-empty"><div className="question-empty-icon"><BookOpen size={21} /></div><div><strong>Hazır olduğunda ilk sorunu yükle</strong><span>Henüz soru getirilmedi. Sorular kendiliğinden değişmez veya açılmaz.</span></div></div>}
 
       <div className="question-area-footer">
-        <div><span>{source === "online" ? "Canlı soru servisi" : source === "local" ? "Yapay Öğretmen 0.5" : source === "bank" ? "500 soruluk soru havuzu" : "Çevrimdışı hazırlık"}</span><small>Yanlış yanıtta çözüm tamamlanmadan yeni soruya geçiş kilitlidir.</small></div>
+        <div><span>{source === "online" ? "Canlı soru servisi" : source === "local" ? "Yapay Öğretmen 0.5" : source === "bank" ? `${questionBank.length} soruluk soru havuzu` : "Çevrimdışı hazırlık"}</span><small>Yanlış yanıtta çözüm tamamlanmadan yeni soruya geçiş kilitlidir.</small></div>
         <button type="button" className="question-pack-button" onClick={() => { const count = savePack(); if (count) setError(`${count} soru bu cihazda çevrimdışı kullanıma kaydedildi.`); }}><Download size={14} />{offlinePackReady ? `${OFFLINE_PACK_SIZE} soru çevrimdışı hazır` : `${OFFLINE_PACK_SIZE} soruyu kaydet`}</button>
       </div>
     </section>

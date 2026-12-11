@@ -97,6 +97,6 @@ jobs:
         shell: pwsh
         run: |
           $assets = @(Get-ChildItem -Path dist/release-assets -File | ForEach-Object { $_.FullName })
-          $arguments = @("release", "upload", "v1.1.0") + $assets + @("--repo", "${{ github.repository }}", "--clobber")
+          $arguments = @("release", "upload", "v1.2.0") + $assets + @("--repo", "${{ github.repository }}", "--clobber")
           & gh @arguments
           if ($LASTEXITCODE -ne 0) { throw "GitHub Release asset upload failed with exit code $LASTEXITCODE" }
