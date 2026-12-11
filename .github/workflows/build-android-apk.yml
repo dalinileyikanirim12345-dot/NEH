@@ -21,10 +21,11 @@ jobs:
           VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
         run: |
           pnpm install --frozen-lockfile
-          VITE_BASE_PATH=./ VITE_BUNDLED_MODEL_URL=/assets/models/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm pnpm build:static
+          VITE_BASE_PATH=./ VITE_BUNDLED_MODEL_URL=/assets/models/Qwen3_1.7B.litertlm pnpm build:static
           mkdir -p dist/public/models
-          curl --fail --location --retry 4 --output dist/public/models/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm "https://huggingface.co/litert-community/Qwen3-1.7B/resolve/3e71fdc616e563401dead2e0992fbf39c79390f6/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm?download=true"
-          test "$(stat -c %s dist/public/models/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm)" -ge 900000000
+          curl --fail --location --retry 4 --output dist/public/models/Qwen3_1.7B.litertlm "https://huggingface.co/litert-community/Qwen3-1.7B/resolve/3e71fdc616e563401dead2e0992fbf39c79390f6/Qwen3_1.7B.litertlm?download=true"
+          test "$(stat -c %s dist/public/models/Qwen3_1.7B.litertlm)" -eq 1754890240
+          echo "53f248c53e44605f6df2f950bc2de91dd971beaa1f02bda07d32d8c935a18f42  dist/public/models/Qwen3_1.7B.litertlm" | sha256sum --check --status
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
@@ -41,4 +42,4 @@ jobs:
       - name: Upload APK to final release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload v1.0.0-final ogrenci-hayati-debug.apk --repo "${{ github.repository }}" --clobber
+        run: gh release upload v1.1.0 ogrenci-hayati-debug.apk --repo "${{ github.repository }}" --clobber

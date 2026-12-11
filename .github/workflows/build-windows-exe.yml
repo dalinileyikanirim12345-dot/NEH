@@ -22,18 +22,22 @@ jobs:
           VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
         run: |
           pnpm install --frozen-lockfile
-          VITE_BASE_PATH=./ VITE_BUNDLED_MODEL_URL=/models/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm pnpm build:static
+          VITE_BASE_PATH=./ VITE_BUNDLED_MODEL_URL=/models/qwen3_4b_mixed_int4.litertlm pnpm build:static
           mkdir -p packaging/desktop/app-dist
           cp -R dist/public/. packaging/desktop/app-dist/
-      - name: Download pinned Qwen3-1.7B INT4 model
+      - name: Download and verify pinned Qwen3-4B INT4 model
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist/public/models | Out-Null
           New-Item -ItemType Directory -Force -Path packaging/desktop/app-dist/models | Out-Null
-          curl.exe --fail --location --retry 4 --output dist/public/models/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm "https://huggingface.co/litert-community/Qwen3-1.7B/resolve/3e71fdc616e563401dead2e0992fbf39c79390f6/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm?download=true"
-          if ((Get-Item dist/public/models/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm).Length -lt 900000000) { throw "Qwen3-1.7B model download is incomplete." }
-          Copy-Item dist/public/models/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm packaging/desktop/app-dist/models/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm
-      - name: Setup Node
+          $modelPath = "dist/public/models/qwen3_4b_mixed_int4.litertlm"
+          curl.exe --fail --location --retry 4 --output $modelPath "https://huggingface.co/litert-community/Qwen3-4B/resolve/69b011704fdc6859cee4413087e4b6487537afbc/qwen3_4b_mixed_int4.litertlm?download=true"
+          $model = Get-Item -LiteralPath $modelPath
+          if ($model.Length -ne 2272935936) { throw "Qwen3-4B model size mismatch: $($model.Length) bytes" }
+          $modelHash = (Get-FileHash -LiteralPath $modelPath -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($modelHash -ne "7d0732a1dec2cc699a153875c28d576245afbc00a80a9d375d911bac49df6359") { throw "Qwen3-4B model SHA-256 mismatch: $modelHash" }
+          Copy-Item -LiteralPath $modelPath -Destination packaging/desktop/app-dist/models/qwen3_4b_mixed_int4.litertlm
+      - name: Setup Node for desktop packaging
         uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -45,36 +49,54 @@ jobs:
       - name: Build portable EXE
         working-directory: packaging/desktop
         run: npm run dist:win -- --x64
-      - name: Prepare complete ZIP package
-        shell: bash
-        run: |
-          mkdir -p dist/zip-package
-          cp dist/desktop/ogrenci-hayati-setup.exe dist/zip-package/
-          git archive --format=zip --output=dist/zip-package/ogrenci-hayati-kaynak.zip --prefix=ogrenci-hayati-lgs-kaynak/ HEAD
-          cat > dist/zip-package/OKU-ONCE.txt <<'EOF'
-          ÖĞRENCİ HAYATI — TAM ÇEVRİMDIŞI PAKET
-
-          Başlamak için ZIP dosyasını Windows'ta bir klasöre çıkarın ve ogrenci-hayati-setup.exe dosyasını çalıştırın.
-          Uygulama web sitesine yönlenmez; ekranlar, LGS soru havuzu ve Qwen3-1.7B modeli paketin içindedir.
-          İlk girişten sonra Firebase oturumu cihazda saklanır. Oturumu kapatırsanız veya uygulama verilerini temizlerseniz yeniden giriş gerekir.
-          ogrenci-hayati-kaynak.zip güncel proje kaynak kodudur. Canlı internet soru üretimi için ayrıca bir API sunucusu ve sunucu tarafında GROQ_API_KEY gerekir; sunucu yoksa uygulama yerel model/soru havuzunu kullanır.
-          SHA256SUMS.txt indirilen EXE'nin bütünlük kontrolü içindir.
-          EOF
-          sha256sum dist/zip-package/ogrenci-hayati-setup.exe > dist/zip-package/SHA256SUMS.txt
-      - name: Build all-in-one ZIP
+      - name: Prepare complete ZIP package and enforce size limits
         shell: pwsh
         run: |
-          $zip = Join-Path $env:GITHUB_WORKSPACE "dist/desktop/ogrenci-hayati-lgs-mega-max.zip"
-          $source = Join-Path $env:GITHUB_WORKSPACE "dist/zip-package"
-          & "$env:ProgramFiles\7-Zip\7z.exe" a -tzip -mx=1 -mmt=on $zip "$source\*"
+          $exePath = "dist/desktop/ogrenci-hayati-setup.exe"
+          $exe = Get-Item -LiteralPath $exePath
+          if ($exe.Length -gt 2500000000) { throw "EXE exceeds the user's 2.5 GB limit: $($exe.Length) bytes" }
+          New-Item -ItemType Directory -Force -Path dist/zip-package | Out-Null
+          New-Item -ItemType Directory -Force -Path dist/release-assets | Out-Null
+          Copy-Item -LiteralPath $exePath -Destination dist/zip-package/ogrenci-hayati-setup.exe
+          git archive --format=zip --output=dist/zip-package/ogrenci-hayati-kaynak.zip --prefix=ogrenci-hayati-lgs-kaynak/ HEAD
+          Copy-Item packaging/desktop/Join-Release-Parts.ps1 dist/zip-package/Join-Release-Parts.ps1
+          @"
+          ÖĞRENCİ HAYATI — TAM ÇEVRİMDIŞI WINDOWS PAKETİ
+
+          ogrenci-hayati-setup.exe, Qwen3-4B INT4 yerel AI modelini içerir; model ilk açılışta indirilmez.
+          Bu dosya ve tam ZIP paketi GitHub'ın 2 GiB tek dosya sınırı nedeniyle ayrı ayrı parçalara bölünmüş halde yayımlanır.
+          İstediğin dosyanın .part01 ve sonraki tüm parçalarını aynı klasöre indir.
+          Birleştirmek için PowerShell'de çalıştır: .\Join-Release-Parts.ps1 -FileName .\ogrenci-hayati-setup.exe
+          ZIP için dosya adını ogrenci-hayati-lgs-mega-max.zip olarak kullan; ardından ZIP'i 7-Zip ile çıkar.
+          Uygulama web sitesine yönlenmez. İlk girişten sonra Firebase oturumu cihazda saklanır.
+          SHA256SUMS.txt, tam EXE dosyasının bütünlük kontrolü içindir.
+          "@ | Set-Content -Path dist/zip-package/OKU-ONCE.txt -Encoding utf8
+          $exeHash = (Get-FileHash -LiteralPath $exePath -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$exeHash *ogrenci-hayati-setup.exe" | Set-Content -Path dist/zip-package/SHA256SUMS.txt -Encoding ascii
+          $zipPath = "dist/desktop/ogrenci-hayati-lgs-mega-max.zip"
+          & "$env:ProgramFiles\7-Zip\7z.exe" a -tzip -mx=1 $zipPath "dist/zip-package\*"
           if ($LASTEXITCODE -ne 0) { throw "7-Zip packaging failed with exit code $LASTEXITCODE" }
-      - name: Upload EXE to final release
+          $zip = Get-Item -LiteralPath $zipPath
+          if ($zip.Length -gt 3000000000) { throw "Full ZIP exceeds the user's 3 GB limit: $($zip.Length) bytes" }
+          $limits = @(
+            "EXE: $($exe.Length) bytes ($([Math]::Round($exe.Length / 1e9, 3)) GB decimal)",
+            "ZIP: $($zip.Length) bytes ($([Math]::Round($zip.Length / 1e9, 3)) GB decimal)",
+            "Embedded Qwen3-4B model: 2272935936 bytes (2.273 GB decimal)"
+          )
+          $limits | Set-Content -Path dist/release-assets/SIZE-AND-HASH.txt -Encoding utf8
+          & packaging/desktop/Split-LargeFile.ps1 -InputPath $exePath -OutputDirectory dist/release-assets
+          & packaging/desktop/Split-LargeFile.ps1 -InputPath $zipPath -OutputDirectory dist/release-assets
+          Copy-Item packaging/desktop/Join-Release-Parts.ps1 dist/release-assets/Join-Release-Parts.ps1
+          Get-ChildItem -Path dist/release-assets -File | ForEach-Object {
+            $hash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            "$hash *$($_.Name)"
+          } | Set-Content -Path dist/release-assets/SHA256SUMS.txt -Encoding ascii
+      - name: Upload separate EXE parts, ZIP parts, and join instructions
         env:
           GH_TOKEN: ${{ github.token }}
-        shell: bash
+        shell: pwsh
         run: |
-          gh release upload v1.0.0-final packaging/desktop/../../dist/desktop/*.exe --repo "${{ github.repository }}" --clobber
-      - name: Upload complete ZIP to final release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release upload v1.0.0-final dist/desktop/ogrenci-hayati-lgs-mega-max.zip --repo "${{ github.repository }}" --clobber
+          $assets = @(Get-ChildItem -Path dist/release-assets -File | ForEach-Object { $_.FullName })
+          $arguments = @("release", "upload", "v1.1.0") + $assets + @("--repo", "${{ github.repository }}", "--clobber")
+          & gh @arguments
+          if ($LASTEXITCODE -ne 0) { throw "GitHub Release asset upload failed with exit code $LASTEXITCODE" }

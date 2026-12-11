@@ -13,11 +13,13 @@ if [ ! -f "$ROOT/dist/public/index.html" ]; then
   echo "Önce VITE_BASE_PATH=./ pnpm build:static çalıştırılmalı." >&2
   exit 1
 fi
-MODEL="$ROOT/dist/public/models/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm"
-if [ ! -f "$MODEL" ] || [ "$(stat -c %s "$MODEL")" -lt 900000000 ]; then
-  echo "Qwen3-1.7B INT4 model dosyası yok veya eksik: $MODEL" >&2
+MODEL="$ROOT/dist/public/models/Qwen3_1.7B.litertlm"
+MODEL_SHA256="53f248c53e44605f6df2f950bc2de91dd971beaa1f02bda07d32d8c935a18f42"
+if [ ! -f "$MODEL" ] || [ "$(stat -c %s "$MODEL")" -ne 1754890240 ]; then
+  echo "Qwen3-1.7B INT8 (1.75 GB) model dosyası yok veya eksik: $MODEL" >&2
   exit 1
 fi
+echo "$MODEL_SHA256  $MODEL" | sha256sum --check --status || { echo "Android model SHA-256 doğrulaması başarısız." >&2; exit 1; }
 cp -R "$ROOT/dist/public/." "$WORK/assets/"
 "$AAPT2" compile --dir "$ROOT/packaging/android/res" -o "$WORK/res.zip"
 "$AAPT2" link --auto-add-overlay --min-sdk-version 23 --target-sdk-version 34 --version-code 2 --version-name 1.1.0 \
