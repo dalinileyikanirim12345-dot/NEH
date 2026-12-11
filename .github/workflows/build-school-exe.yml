@@ -24,11 +24,16 @@ jobs:
           cp -R audio gifs videos packaging/desktop/app-dist/
           cp *.png packaging/desktop/app-dist/ 2>/dev/null || true
       - name: Install desktop builder
-        working-directory: packaging/desktop
-        run: npm install
+        shell: bash
+        run: |
+          test -f "$GITHUB_WORKSPACE/packaging/desktop/package.json"
+          cd "$GITHUB_WORKSPACE/packaging/desktop"
+          npm install
       - name: Build portable EXE
-        working-directory: packaging/desktop
-        run: npm run dist:win
+        shell: bash
+        run: |
+          cd "$GITHUB_WORKSPACE/packaging/desktop"
+          npm run dist:win
       - name: Create school release
         env:
           GH_TOKEN: ${{ github.token }}
