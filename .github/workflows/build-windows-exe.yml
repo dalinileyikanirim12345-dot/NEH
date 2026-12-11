@@ -35,7 +35,7 @@ jobs:
           $model = Get-Item -LiteralPath $modelPath
           if ($model.Length -ne 2272935936) { throw "Qwen3-4B model size mismatch: $($model.Length) bytes" }
           $modelHash = (Get-FileHash -LiteralPath $modelPath -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($modelHash -ne "7d0732a1dec2cc699a153875c28d576245afbc00a80a9d375d911bac49df6359") { throw "Qwen3-4B model SHA-256 mismatch: $modelHash" }
+          if ($modelHash -ne "4877b236f09c0b519958612afeb3c6fc6575c7ce56080d0d3a5406150e0ff9ce") { throw "Qwen3-4B model SHA-256 mismatch: $modelHash" }
           Copy-Item -LiteralPath $modelPath -Destination packaging/desktop/app-dist/models/qwen3_4b_mixed_int4.litertlm
       - name: Setup Node for desktop packaging
         uses: actions/setup-node@v4
