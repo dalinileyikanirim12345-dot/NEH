@@ -13,7 +13,7 @@ Start with the Webdev skill's default-template guide. Platform login, storage, p
 
 ## GitHub Pages and local AI
 
-The web app is published at <https://dalinileyikanirim12345-dot.github.io/NEH/>. The `Deploy GitHub Pages` workflow builds the React app with the `/NEH/` base path and publishes it to `gh-pages` after changes reach `main`.
+The web app is published at <https://dalinileyikanirim12345-dot.github.io/>. The `Deploy GitHub Pages` workflow builds the React app with the `/` base path and publishes it to `gh-pages` after changes reach `main`.
 
 Chat and question generation run on the device with LiteRT-LM and the Qwen3 0.6B INT4 model. Opening the site does not download model weights. The first time a user starts an AI request, the app asks permission to download about 343 MB (328 MiB); after download, inference is local and the model is cached in the browser. WebGPU and enough device memory are required. The smaller model uses less data and memory than larger models, with lower answer quality. Packaged Android and Windows builds continue to use their separately bundled Qwen3 1.7B model.
 
@@ -27,12 +27,20 @@ Platform configuration is readable and editable through `webdev.config`. Default
 
 Web sürümündeki lider tablosu `leaderboard/{uid}` Firestore koleksiyonunu kullanır. Kullanıcı giriş yaptığında profili oluşturulur; doğru cevap puanları hesap hesabına yazılır ve tüm giriş yapmış kullanıcıların puanları sıralanır.
 
-Firestore kurallarını Firebase projesine uygulamak için Firebase CLI ile proje kökünde şu komutu çalıştır:
+Firestore kurallarını Firebase projesine uygulamak için şu adımları izle:
+
+1. Firebase Console'da `hersey-dahil-ba45c` projesini aç.
+2. **Build → Firestore Database → Create database** ile Firestore'u oluştur. Veritabanı zaten varsa bu adımı geç.
+3. Proje kökünde Firebase CLI ile oturum aç: `firebase login`.
+4. Aşağıdaki komutu çalıştır. `.firebaserc` dosyası doğru Firebase projesini seçer:
 
 ```sh
 firebase deploy --only firestore:rules
 ```
 
-`dalinileyikanirim12345-dot.github.io` alan adını Firebase Console → Authentication → Settings → Authorized domains bölümüne ekle. Firebase Authentication sağlayıcıları da aynı konsolda açık olmalıdır. GitHub Pages alan adı yetkili değilse giriş, reCAPTCHA ve lider tablosu çalışmaz.
+5. Firebase Console → **Authentication → Sign-in method** bölümünde kullanılan giriş yöntemlerini aç: Email/Password, Google ve Phone.
+6. Authentication → **Settings → Authorized domains** bölümüne `dalinileyikanirim12345-dot.github.io` ekle. Buraya `/NEH` veya başka bir yol yazma.
+
+Kuralların doğru yüklendiğini Firebase Console → **Firestore Database → Rules** sekmesinde yayımlanmış olarak kontrol et. `leaderboard/{uid}` belgelerini yalnızca giriş yapmış kullanıcılar okuyabilir. Kullanıcı yalnızca kendi belgesini oluşturabilir ve puanını izin verilen `+3`, `+5`, `+10` veya `+15` adımlarından biriyle artırabilir.
 
 Soru puanları zorluğa göre sabittir: kolay `+3`, orta `+5`, zor `+10`. WhatsApp paylaşımı ve bağlantı kopyalama mevcut tanıtım puanlarını korur; bunlar sırasıyla `+15` ve `+10` olarak Firebase toplamına eklenir.

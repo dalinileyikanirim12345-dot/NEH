@@ -348,10 +348,10 @@ export default function AuthGate({ children }: { children: ReactNode }) {
           <span className="platform-download-kicker">WEB SÜRÜMÜ / DAHA HAFİF DENEYİM</span>
           <p>Bu site temel çalışma alanıdır; paketli Android ve Windows sürümleri yerel AI modeli ve çevrimdışı kaynaklarla daha kapsamlı bir deneyim sunar. Webde bazı özellikler internet bağlantısına ve tarayıcı desteğine bağlı olabilir.</p>
           <div className="platform-download-links">
-            <a href="https://github.com/dalinileyikanirim12345-dot/NEH/releases/latest" target="_blank" rel="noopener noreferrer">Android APK ve indirme seçenekleri</a>
-            <a href="https://github.com/dalinileyikanirim12345-dot/NEH/releases/latest" target="_blank" rel="noopener noreferrer">Windows EXE ve tam ZIP (parçalı indirme)</a>
+            <a href="https://github.com/dalinileyikanirim12345-dot/dalinileyikanirim12345-dot.github.io/releases/latest" target="_blank" rel="noopener noreferrer">Android APK ve indirme seçenekleri</a>
+            <a href="https://github.com/dalinileyikanirim12345-dot/dalinileyikanirim12345-dot.github.io/releases/latest" target="_blank" rel="noopener noreferrer">Windows EXE ve tam ZIP (parçalı indirme)</a>
           </div>
-          <a className="platform-release-link" href="https://github.com/dalinileyikanirim12345-dot/NEH/releases/latest" target="_blank" rel="noopener noreferrer">GitHub’daki tüm sürümleri ve notları gör</a>
+          <a className="platform-release-link" href="https://github.com/dalinileyikanirim12345-dot/dalinileyikanirim12345-dot.github.io/releases/latest" target="_blank" rel="noopener noreferrer">GitHub’daki tüm sürümleri ve notları gör</a>
         </div>}
       </section>
     </div>

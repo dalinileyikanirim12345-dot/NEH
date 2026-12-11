@@ -656,10 +656,10 @@ export default function Home() {
             <p>Bu web sürümü hafif ve kolay erişilebilir temel çalışma alanıdır; paketli Android ve Windows sürümleri yerel AI modeli ile çevrimdışı içerikleri uygulamaya dahil eder. Webde bazı özellikler bağlantı ve tarayıcı desteğine bağlı olarak daha sınırlı çalışabilir.</p>
           </div>
           <div className="platform-promo-actions">
-            <a href="https://github.com/dalinileyikanirim12345-dot/NEH/releases/latest" target="_blank" rel="noopener noreferrer">Android APK ve indirme seçenekleri <ArrowUpRight size={15} /></a>
-            <a href="https://github.com/dalinileyikanirim12345-dot/NEH/releases/latest" target="_blank" rel="noopener noreferrer">Windows EXE sürümleri <ArrowUpRight size={15} /></a>
-            <a href="https://github.com/dalinileyikanirim12345-dot/NEH/releases/latest" target="_blank" rel="noopener noreferrer">Tam ZIP ve parçaları hakkında bilgi <ArrowUpRight size={15} /></a>
-            <a className="platform-promo-release" href="https://github.com/dalinileyikanirim12345-dot/NEH/releases/latest" target="_blank" rel="noopener noreferrer">GitHub sürümleri ve ayrıntılı notlar <ArrowUpRight size={15} /></a>
+            <a href="https://github.com/dalinileyikanirim12345-dot/dalinileyikanirim12345-dot.github.io/releases/latest" target="_blank" rel="noopener noreferrer">Android APK ve indirme seçenekleri <ArrowUpRight size={15} /></a>
+            <a href="https://github.com/dalinileyikanirim12345-dot/dalinileyikanirim12345-dot.github.io/releases/latest" target="_blank" rel="noopener noreferrer">Windows EXE sürümleri <ArrowUpRight size={15} /></a>
+            <a href="https://github.com/dalinileyikanirim12345-dot/dalinileyikanirim12345-dot.github.io/releases/latest" target="_blank" rel="noopener noreferrer">Tam ZIP ve parçaları hakkında bilgi <ArrowUpRight size={15} /></a>
+            <a className="platform-promo-release" href="https://github.com/dalinileyikanirim12345-dot/dalinileyikanirim12345-dot.github.io/releases/latest" target="_blank" rel="noopener noreferrer">GitHub sürümleri ve ayrıntılı notlar <ArrowUpRight size={15} /></a>
           </div>
         </section>}
         {isWebDistribution() && <Suspense fallback={null}><CommunityPromotion /></Suspense>}

@@ -10,7 +10,7 @@ import {
   type LeaderboardEntry,
 } from "../lib/leaderboard";
 
-const SHARE_URL = "https://dalinileyikanirim12345-dot.github.io/NEH/";
+const SHARE_URL = "https://dalinileyikanirim12345-dot.github.io/";
 const ADSENSE_CLIENT = "ca-pub-7791441496901644";
 const ADSENSE_SCRIPT_ID = "neh-web-only-adsense";
 
@@ -195,7 +195,7 @@ export default function CommunityPromotion() {
             <button type="button" className="community-action-button" onClick={() => { void copyLink(); }}>
               <Copy size={16} /> Bağlantıyı kopyala <b>{state.copied ? "Tamamlandı" : "+10"}</b>
             </button>
-            <a className="community-action-button" href="https://github.com/dalinileyikanirim12345-dot/NEH" target="_blank" rel="noopener noreferrer">
+            <a className="community-action-button" href="https://github.com/dalinileyikanirim12345-dot/dalinileyikanirim12345-dot.github.io" target="_blank" rel="noopener noreferrer">
               <Star size={16} /> GitHub projesini incele <ExternalLink size={14} />
             </a>
           </div>
