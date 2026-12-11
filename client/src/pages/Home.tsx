@@ -23,6 +23,7 @@ import {
   Send,
   Sparkles,
   Target,
+  Trophy,
   Video,
   Volume2,
   X,
@@ -37,6 +38,7 @@ import { publicAsset } from "../lib/assets";
 import { generateLocalQuestion, getLocalAiState, localAiSupported, localChat, subscribeLocalAi } from "../lib/localAi";
 import { isWebDistribution } from "../lib/platform";
 import { useAuth } from "../contexts/AuthContext";
+const CommunityPromotion = lazy(() => import("../components/CommunityPromotion"));
 const StudyTools = lazy(() => import("../components/StudyTools"));
 const StudentPanels = lazy(() => import("../components/StudentPanels"));
 const MegaLearningHub = lazy(() => import("../components/MegaLearningHub"));
@@ -518,6 +520,9 @@ export default function Home() {
               <Icon size={17} /><span>{label}</span>{activeNav === label && <ChevronRight size={14} className="nav-arrow" />}
             </button>
           ))}
+          {isWebDistribution() && <button className={`nav-item ${activeNav === "Puan & topluluk" ? "active" : ""}`} onClick={() => { document.getElementById("community-promo")?.scrollIntoView({ behavior: "smooth", block: "start" }); setActiveNav("Puan & topluluk"); setIsSidebarOpen(false); }}>
+            <Trophy size={17} /><span>Puan & topluluk</span>{activeNav === "Puan & topluluk" && <ChevronRight size={14} className="nav-arrow" />}
+          </button>}
         </nav>
 
         <div className="sidebar-bottom">
@@ -625,6 +630,7 @@ export default function Home() {
             <a className="platform-promo-release" href="https://github.com/dalinileyikanirim12345-dot/NEH/releases/latest" target="_blank" rel="noopener noreferrer">GitHub sürümleri ve ayrıntılı notlar <ArrowUpRight size={15} /></a>
           </div>
         </section>}
+        {isWebDistribution() && <Suspense fallback={null}><CommunityPromotion /></Suspense>}
         <footer className="footer-note"><span>öğrenci hayatı, yanında. <span className="neon-green">Birlikte daha net.</span></span><span>NEH <span className="footer-separator">/</span> 8. sınıf LGS çalışma alanı</span></footer>
       </main>
       <Suspense fallback={<div className="lazy-panel-loading" role="status">Bölüm açılıyor…</div>}>

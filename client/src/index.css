@@ -850,3 +850,42 @@ h1 em { color: var(--cyan); }
   text-align: center;
   font-size: 0.9rem;
 }
+
+/* Web-only community promotion and local points */
+.community-promo { margin:20px 0 14px; padding:22px; border:1px solid rgba(99,230,226,.19); border-radius:16px; background:linear-gradient(125deg,rgba(99,230,226,.075),rgba(8,15,20,.94) 52%,rgba(182,239,114,.045)); }
+.community-promo-header { display:flex; align-items:flex-start; justify-content:space-between; gap:18px; margin-bottom:16px; }
+.community-promo-kicker,.community-card-kicker { display:inline-flex; align-items:center; gap:6px; color:#63e6e2; font:9px var(--font-mono); letter-spacing:.75px; }
+.community-promo-heading h2 { margin:8px 0 5px; color:#ecf8f6; font-size:20px; letter-spacing:-.5px; }
+.community-promo-heading p,.community-promo-card > p { margin:0; color:#91a5a8; font-size:11px; line-height:1.65; }
+.community-points-badge { min-width:130px; padding:11px 14px; border:1px solid rgba(245,190,73,.2); border-radius:11px; background:rgba(8,13,18,.68); text-align:right; }
+.community-points-badge span { display:block; color:#98a9ac; font-size:9px; }
+.community-points-badge strong { display:block; margin-top:3px; color:#f4bf52; font-size:20px; }
+.community-points-badge small { font-size:10px; font-weight:600; }
+.community-promo-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:11px; }
+.community-promo-card { min-width:0; padding:15px; border:1px solid rgba(177,220,230,.12); border-radius:12px; background:rgba(6,13,18,.62); }
+.community-promo-card h3 { margin:7px 0 5px; color:#e7f2f1; font-size:13px; }
+.community-promo-card > p { min-height:35px; font-size:10px; }
+.community-action-list { display:grid; gap:7px; margin-top:14px; }
+.community-action-button { display:flex; align-items:center; gap:8px; min-height:36px; padding:8px 9px; color:#d6e3e2; border:1px solid rgba(177,220,230,.13); border-radius:8px; background:rgba(177,220,230,.045); font-size:10px; text-align:left; text-decoration:none; cursor:pointer; }
+.community-action-button:hover { border-color:rgba(99,230,226,.3); background:rgba(99,230,226,.08); }
+.community-action-button b { margin-left:auto; color:#b6ef72; font-size:9px; }
+.community-action-button.community-whatsapp { color:#07140d; border-color:transparent; background:#82d697; font-weight:800; }
+.community-action-button.community-whatsapp:hover { filter:brightness(1.06); }
+.community-action-button:focus-visible,.community-github-link:focus-visible { outline:2px solid #63e6e2; outline-offset:3px; }
+.community-level-top { display:flex; align-items:center; justify-content:space-between; color:#63e6e2; }
+.community-level-card h3 { margin-top:16px; color:#d6f3c8; font-size:16px; }
+.community-level-card > p { min-height:0; }
+.community-progress-track { height:7px; margin-top:24px; overflow:hidden; border-radius:8px; background:rgba(177,220,230,.12); }
+.community-progress-track span { display:block; height:100%; border-radius:inherit; background:linear-gradient(90deg,#63e6e2,#b6ef72); transition:width .25s ease; }
+.community-progress-meta { display:flex; justify-content:space-between; gap:8px; margin-top:8px; color:#83989c; font-size:9px; }
+.community-progress-meta strong { color:#d8e7e4; }
+.community-local-row { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:14px 0 10px; padding:10px; border:1px solid rgba(177,220,230,.1); border-radius:9px; background:rgba(177,220,230,.035); }
+.community-local-row span { display:grid; gap:3px; min-width:0; }
+.community-local-row b { color:#e3f0ee; font-size:11px; }
+.community-local-row small { color:#85999c; font-size:8px; }
+.community-local-row strong { flex-shrink:0; color:#b6ef72; font-size:10px; }
+.community-github-link { display:inline-flex; align-items:center; gap:5px; color:#9bdedb; font-size:9px; text-decoration:none; }
+.community-github-link:hover { text-decoration:underline; text-underline-offset:3px; }
+.community-promo-note { margin:12px 0 0; color:#718689; font-size:9px; line-height:1.55; }
+@media(max-width:850px) { .community-promo-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }.community-actions-card { grid-row:span 2; } }
+@media(max-width:600px) { .community-promo { padding:15px; }.community-promo-header { flex-direction:column; }.community-points-badge { width:100%; text-align:left; }.community-promo-grid { grid-template-columns:1fr; }.community-actions-card { grid-row:auto; }.community-promo-heading h2 { font-size:17px; }.community-promo-card > p { min-height:0; } }
