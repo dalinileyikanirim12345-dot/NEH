@@ -14,7 +14,7 @@ if [ ! -f "$ROOT/dist/public/index.html" ]; then
   exit 1
 fi
 MODEL="$ROOT/dist/public/models/Qwen3_1.7B.litertlm"
-MODEL_SHA256="53f248c53e44605f6df2f950bc2de91dd971beaa1f02bda07d32d8c935a18f42"
+MODEL_SHA256="e40599625f3e446d6522674586a40566d6a3a117af608f6e9ea46ac86d326461"
 if [ ! -f "$MODEL" ] || [ "$(stat -c %s "$MODEL")" -ne 1754890240 ]; then
   echo "Qwen3-1.7B INT8 (1.75 GB) model dosyası yok veya eksik: $MODEL" >&2
   exit 1
