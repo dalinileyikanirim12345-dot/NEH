@@ -64,8 +64,33 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   const [notice, setNotice] = useState("");
   const recaptchaMountRef = useRef<HTMLDivElement>(null);
   const recaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
+  const emailCaptchaMountRef = useRef<HTMLDivElement>(null);
+  const emailCaptchaVerifierRef = useRef<RecaptchaVerifier | null>(null);
 
-  useEffect(() => () => { recaptchaVerifierRef.current?.clear(); }, []);
+  useEffect(() => () => {
+    recaptchaVerifierRef.current?.clear();
+    emailCaptchaVerifierRef.current?.clear();
+  }, []);
+
+  useEffect(() => {
+    const mount = emailCaptchaMountRef.current;
+    if (authMethod !== "email" || loading || user || offlineGuest || !mount) return;
+    setHumanVerified(false);
+    const verifier = new RecaptchaVerifier(auth, mount, {
+      size: "normal",
+      callback: () => { setHumanVerified(true); setError(""); },
+      "expired-callback": () => setHumanVerified(false),
+      "error-callback": () => setHumanVerified(false),
+    });
+    emailCaptchaVerifierRef.current = verifier;
+    void verifier.render().catch(() => {
+      setError("Google reCAPTCHA yüklenemedi. Firebase Console'daki yetkili alan adlarını kontrol et.");
+    });
+    return () => {
+      verifier.clear();
+      if (emailCaptchaVerifierRef.current === verifier) emailCaptchaVerifierRef.current = null;
+    };
+  }, [authMethod, loading, mode, offlineGuest, user]);
 
   const storeNameParts = (givenName: string, familyName: string) => {
     try {
@@ -73,6 +98,15 @@ export default function AuthGate({ children }: { children: ReactNode }) {
       localStorage.setItem("oh-profile-last-name", familyName);
     } catch { /* Firebase profile remains the source of truth. */ }
   };
+
+  const storeDisplayName = (displayName: string | null) => {
+    const parts = displayName?.trim().split(/\s+/) ?? [];
+    if (parts[0]) storeNameParts(parts[0], parts.slice(1).join(" "));
+  };
+
+  useEffect(() => {
+    storeDisplayName(user?.displayName ?? null);
+  }, [user?.displayName]);
 
   const clearRecaptchaVerifier = () => {
     recaptchaVerifierRef.current?.clear();
@@ -143,8 +177,8 @@ export default function AuthGate({ children }: { children: ReactNode }) {
       setError("Lütfen adını ve soyadını yaz.");
       return;
     }
-    if (mode === "signup" && !humanVerified) {
-      setError("Devam etmek için “Robot değilim” kutusunu işaretle.");
+    if (authMethod === "email" && !humanVerified) {
+      setError("Devam etmek için Google reCAPTCHA robot kontrolünü tamamla.");
       return;
     }
     if (authMethod === "phone") {
@@ -190,8 +224,8 @@ export default function AuthGate({ children }: { children: ReactNode }) {
 
   const signInWithGoogle = async () => {
     if (busy) return;
-    if (mode === "signup" && !humanVerified) {
-      setError("Devam etmek için “Robot değilim” kutusunu işaretle.");
+    if (authMethod === "email" && !humanVerified) {
+      setError("Google ile devam etmeden önce reCAPTCHA robot kontrolünü tamamla.");
       return;
     }
     setBusy(true);
@@ -213,6 +247,10 @@ export default function AuthGate({ children }: { children: ReactNode }) {
   const resetPassword = async () => {
     setError("");
     setNotice("");
+    if (!humanVerified) {
+      setError("Şifre sıfırlama için Google reCAPTCHA robot kontrolünü tamamla.");
+      return;
+    }
     if (!email.trim()) {
       setError("Önce e-posta adresini yaz, sonra şifre sıfırlama bağlantısını iste.");
       return;
@@ -290,11 +328,11 @@ export default function AuthGate({ children }: { children: ReactNode }) {
           {authMethod === "email" ? <>
             <label htmlFor="auth-email"><span>E-posta adresi</span><div className="auth-input-wrap"><Mail size={17} /><input id="auth-email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="ornek@eposta.com" required /></div></label>
             <label htmlFor="auth-password"><span>Şifre</span><div className="auth-input-wrap"><KeyRound size={17} /><input id="auth-password" type={showPassword ? "text" : "password"} autoComplete={mode === "login" ? "current-password" : "new-password"} value={password} onChange={(event) => setPassword(event.target.value)} placeholder={mode === "login" ? "Şifreni gir" : "En az 6 karakter"} minLength={6} required /><button className="auth-visibility" type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? "Şifreyi gizle" : "Şifreyi göster"}>{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button></div></label>
+            <div className="auth-recaptcha auth-recaptcha-email"><div ref={emailCaptchaMountRef} /><span className="auth-recaptcha-note" aria-live="polite">{humanVerified ? "Google doğrulaması tamamlandı." : "Giriş ve kayıt için Google robot kontrolü"}</span></div>
           </> : <>
             <label htmlFor="auth-phone"><span>Telefon numarası</span><div className="auth-input-wrap"><Phone size={17} /><input id="auth-phone" type="tel" autoComplete="tel" value={phoneNumber} onChange={(event) => setPhoneNumber(event.target.value)} placeholder="+90 532 123 45 67" disabled={!!confirmationResult} required /></div></label>
             {!confirmationResult ? <div className="auth-recaptcha"><div ref={recaptchaMountRef} /></div> : <><label htmlFor="auth-sms-code"><span>SMS doğrulama kodu</span><div className="auth-input-wrap"><ShieldCheck size={17} /><input id="auth-sms-code" type="text" inputMode="numeric" autoComplete="one-time-code" value={smsCode} onChange={(event) => setSmsCode(event.target.value)} placeholder="SMS kodunu yaz" maxLength={10} required /></div></label><button type="button" className="auth-resend-code" onClick={resetPhoneCode}>Yeni kod iste</button></>}
           </>}
-          {mode === "signup" && <label className="auth-human-check"><input type="checkbox" checked={humanVerified} onChange={(event) => setHumanVerified(event.target.checked)} /><span className="auth-human-box" aria-hidden="true">{humanVerified && <Check size={15} />}</span><span>Robot değilim</span></label>}
           {error && <p className="auth-message auth-error" role="alert"><span>!</span>{error}</p>}
           {notice && <p className="auth-message auth-notice" role="status"><Check size={16} />{notice}</p>}
           <button className="auth-submit" type="submit" disabled={busy}>{busy ? <><span className="auth-button-spinner" /> İşleniyor…</> : authMethod === "phone" ? confirmationResult ? <>Kodu doğrula<ArrowRight size={17} /></> : <>SMS kodu gönder<ArrowRight size={17} /></> : <>{mode === "login" ? "Giriş yap" : "Hesap oluştur"}<ArrowRight size={17} /></>}</button>
@@ -310,9 +348,8 @@ export default function AuthGate({ children }: { children: ReactNode }) {
           <span className="platform-download-kicker">WEB SÜRÜMÜ / DAHA HAFİF DENEYİM</span>
           <p>Bu site temel çalışma alanıdır; paketli Android ve Windows sürümleri yerel AI modeli ve çevrimdışı kaynaklarla daha kapsamlı bir deneyim sunar. Webde bazı özellikler internet bağlantısına ve tarayıcı desteğine bağlı olabilir.</p>
           <div className="platform-download-links">
-            <a href="https://github.com/dalinileyikanirim12345-dot/NEH/releases/latest/download/ogrenci-hayati-debug.apk" target="_blank" rel="noopener noreferrer">Android APK indir</a>
-            <a href="https://github.com/dalinileyikanirim12345-dot/NEH/releases/latest/download/ogrenci-hayati-setup.exe" target="_blank" rel="noopener noreferrer">Windows EXE indir</a>
-            <a href="https://github.com/dalinileyikanirim12345-dot/NEH/releases/latest/download/ogrenci-hayati-lgs-mega-max.zip" target="_blank" rel="noopener noreferrer">Tam ZIP paketini indir</a>
+            <a href="https://github.com/dalinileyikanirim12345-dot/NEH/releases/latest" target="_blank" rel="noopener noreferrer">Android APK ve indirme seçenekleri</a>
+            <a href="https://github.com/dalinileyikanirim12345-dot/NEH/releases/latest" target="_blank" rel="noopener noreferrer">Windows EXE ve tam ZIP (parçalı indirme)</a>
           </div>
           <a className="platform-release-link" href="https://github.com/dalinileyikanirim12345-dot/NEH/releases/latest" target="_blank" rel="noopener noreferrer">GitHub’daki tüm sürümleri ve notları gör</a>
         </div>}

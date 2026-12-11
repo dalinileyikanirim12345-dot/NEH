@@ -1,6 +1,8 @@
 export type ModelDownloadProgress = {
   downloadedBytes: number;
   totalBytes: number;
+  cachedBytes: number;
+  networkBytes: number;
   speedBytesPerSecond?: number;
   etaSeconds?: number;
 };
@@ -39,6 +41,7 @@ export function createResumableModelStream({
   const chunkCount = Math.ceil(totalBytes / chunkBytes);
   const inFlightBytes = new Map<number, number>();
   let completedBytes = 0;
+  let cachedBytes = 0;
   let networkBytes = 0;
   let lastSampleBytes = 0;
   let lastSampleAt = performance.now();
@@ -62,6 +65,8 @@ export function createResumableModelStream({
     onProgress?.({
       downloadedBytes,
       totalBytes,
+      cachedBytes,
+      networkBytes,
       speedBytesPerSecond: sampledSpeed,
       etaSeconds: remaining !== undefined && remaining >= 0 && remaining < 7 * 86_400 ? remaining : undefined,
     });
@@ -82,6 +87,7 @@ export function createResumableModelStream({
           const bytes = new Uint8Array(await cached.arrayBuffer());
           if (bytes.byteLength === expectedBytes) {
             completedBytes += bytes.byteLength;
+            cachedBytes += bytes.byteLength;
             report(true);
             return bytes;
           }

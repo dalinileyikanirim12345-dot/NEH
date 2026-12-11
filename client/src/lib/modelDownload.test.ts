@@ -80,6 +80,28 @@ describe("resumable model download", () => {
     expect(cache.entries.has(`${url}?__neh_part=1`)).toBe(true);
   });
 
+  it("reuses every cached model chunk without making a network request", async () => {
+    const cache = fakeCache();
+    cache.entries.set(`${url}?__neh_part=0`, new Response(new Uint8Array([1, 2, 3, 4])));
+    cache.entries.set(`${url}?__neh_part=1`, new Response(new Uint8Array([5, 6, 7, 8])));
+    const fetcher = vi.fn() as typeof fetch;
+    const progress: Array<{ cachedBytes: number; networkBytes: number }> = [];
+
+    const bytes = await consume(createResumableModelStream({
+      url,
+      totalBytes: 8,
+      chunkBytes: 4,
+      concurrency: 2,
+      cache,
+      fetcher,
+      onProgress: ({ cachedBytes, networkBytes }) => progress.push({ cachedBytes, networkBytes }),
+    }));
+
+    expect([...bytes]).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(progress.some((sample) => sample.cachedBytes === 8 && sample.networkBytes === 0)).toBe(true);
+  });
+
   it("rejects a mismatched Content-Range", async () => {
     const fetcher = vi.fn(async () => partialResponse([1, 2, 3, 4], 1, 4, 5)) as typeof fetch;
     await expect(consume(createResumableModelStream({ url, totalBytes: 4, chunkBytes: 4, concurrency: 1, retryBaseMs: 0, fetcher }))).rejects.toThrow("byte aralığını doğrulayamadı");

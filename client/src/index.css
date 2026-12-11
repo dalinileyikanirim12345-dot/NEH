@@ -632,6 +632,8 @@ h1 em { color: var(--cyan); }
 .auth-method-switch button { min-height: 39px; display: flex; align-items: center; justify-content: center; gap: 7px; color: #8ba0a5; border: 1px solid rgba(152,178,198,.16); border-radius: 9px; background: rgba(6,12,17,.48); font-size: 10px; font-weight: 700; }
 .auth-method-switch button:hover, .auth-method-switch button.active { color: #c7fff6; border-color: rgba(99,230,226,.4); background: rgba(99,230,226,.075); }
 .auth-recaptcha { min-height: 78px; overflow-x: auto; }
+.auth-recaptcha-email { display: grid; gap: 4px; }
+.auth-recaptcha-note { color: #73878e; font-size: 9px; line-height: 1.35; }
 .auth-google-button { min-height: 45px; display: flex; align-items: center; justify-content: center; gap: 10px; color: #d5e1e3; border: 1px solid rgba(152,178,198,.2); border-radius: 10px; background: rgba(255,255,255,.035); font-size: 11px; font-weight: 700; transition: background .15s, border-color .15s; }
 .auth-google-button:hover:not(:disabled) { border-color: rgba(152,178,198,.38); background: rgba(255,255,255,.075); }
 .auth-google-button:disabled { opacity: .6; cursor: wait; }
@@ -699,14 +701,7 @@ h1 em { color: var(--cyan); }
 .auth-form .auth-name-grid > label { display: grid; min-width: 0; gap: 8px; color: #bac9cc; font-size: 11px; font-weight: 650; }
 .auth-form .auth-name-grid .auth-input-wrap { gap: 8px; padding: 0 10px; }
 .auth-form .auth-name-grid .auth-input-wrap input { font-size: 11px; }
-.auth-form .auth-human-check { display: flex; align-items: center; gap: 10px; min-height: 45px; margin-top: -4px; padding: 9px 12px; color: #c0d0d1; border: 1px solid rgba(152,178,198,.16); border-radius: 9px; background: rgba(6,12,17,.55); font-size: 11px; cursor: pointer; }
-.auth-human-check input { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; }
-.auth-human-box { display: grid; place-items: center; width: 21px; height: 21px; flex: 0 0 21px; color: #071114; border: 1px solid rgba(152,178,198,.36); border-radius: 5px; background: rgba(6,12,17,.8); }
-.auth-human-check input:checked + .auth-human-box { border-color: #63e6e2; background: #63e6e2; }
-.auth-human-check input:focus-visible + .auth-human-box { outline: 3px solid rgba(99,230,226,.28); outline-offset: 2px; }
-.auth-human-check:has(input:checked) { border-color: rgba(99,230,226,.38); background: rgba(99,230,226,.045); }
 @media (max-width: 420px) { .auth-form .auth-name-grid { grid-template-columns: 1fr; } }
-.auth-form > .auth-human-check { display: flex; align-items: center; gap: 10px; min-height: 45px; margin-top: -4px; padding: 9px 12px; color: #c0d0d1; border: 1px solid rgba(152,178,198,.16); border-radius: 9px; background: rgba(6,12,17,.55); font-size: 11px; cursor: pointer; }
 
 
 /* Dashboard: Mega Akademi giriş kartı ve kontrollü soru akışı */
@@ -840,3 +835,18 @@ h1 em { color: var(--cyan); }
 .platform-promo-actions a:hover { filter:brightness(1.08); transform:translateY(-1px); }
 .platform-promo-actions a.platform-promo-release { color:#b6c8c9; border:1px solid rgba(177,220,230,.15); background:rgba(177,220,230,.05); }
 @media(max-width:700px) { .platform-promo { grid-template-columns:1fr; gap:13px; padding:15px; }.platform-promo-copy h2 { font-size:15px; }.platform-download-links a { flex:1 1 auto; } }
+
+.coach-message-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+
+.question-area-loading,
+.lazy-panel-loading {
+  margin: 18px 0;
+  padding: 22px 18px;
+  border: 1px dashed rgba(100, 116, 139, 0.34);
+  border-radius: 18px;
+  background: rgba(15, 23, 32, 0.72);
+  color: #91a0ac;
+  text-align: center;
+  font-size: 0.9rem;
+}

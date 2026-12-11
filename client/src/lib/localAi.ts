@@ -9,10 +9,22 @@ const PREVIOUS_MODEL_CACHE_NAME = "neh-litert-model-v1";
 const MODEL_APPROVAL_KEY = "neh-local-model-approved-v2";
 const SYSTEM_PROMPT = `Sen Yapay Öğretmen 0.5'sin; NEH Öğrenci Hayatı uygulamasının LGS çalışma öğretmenisin. Türkçe, sade ve 8. sınıf öğrencisine uygun konuş. Sorulara doğrudan, kısa ve öğretici yanıt ver. Bilmediğin müfredat bilgisini uydurma. Matematik çözümlerinde adımları kontrol et.`;
 
+function getStudentProfileContext() {
+  try {
+    const firstName = localStorage.getItem("oh-profile-name")?.trim();
+    const lastName = localStorage.getItem("oh-profile-last-name")?.trim();
+    const fullName = [firstName, lastName].filter(Boolean).join(" ");
+    return fullName ? `\n\nÖğrenci profili: ${fullName}. Uygun olduğunda doğal biçimde adıyla hitap et; her yanıtta tekrarlama.` : "";
+  } catch {
+    return "";
+  }
+}
+
 export type LocalAiStatus = "idle" | "downloading" | "preparing" | "ready" | "error";
 export type LocalAiSnapshot = { status: LocalAiStatus; downloadedBytes?: number; totalBytes?: number; speedBytesPerSecond?: number; etaSeconds?: number; error?: string };
 let enginePromise: Promise<Engine> | undefined;
 let currentState: LocalAiSnapshot = { status: "idle" };
+let storagePersistAttempted = false;
 const listeners = new Set<(state: LocalAiSnapshot) => void>();
 
 function setState(state: LocalAiSnapshot) {
@@ -45,6 +57,10 @@ async function getEngine() {
     localStorage.setItem(MODEL_APPROVAL_KEY, "true");
     if ("caches" in window) await caches.delete(PREVIOUS_MODEL_CACHE_NAME).catch(() => false);
   }
+  if (!bundledModelUrl && !storagePersistAttempted) {
+    storagePersistAttempted = true;
+    try { await navigator.storage?.persist?.(); } catch { /* Browser may decline persistent storage. */ }
+  }
   if (!enginePromise) {
     setState({ status: "downloading", downloadedBytes: 0, totalBytes: MODEL_SIZE_BYTES });
     enginePromise = (async () => {
@@ -74,7 +90,13 @@ async function getEngine() {
               chunkBytes: 8 * 1024 * 1024,
               concurrency: 4,
               cache: partCache,
-              onProgress: (progress) => setState({ status: "downloading", ...progress }),
+              onProgress: ({ downloadedBytes, totalBytes, cachedBytes, networkBytes, speedBytesPerSecond, etaSeconds }) => setState({
+                status: networkBytes === 0 && cachedBytes > 0 ? "preparing" : "downloading",
+                downloadedBytes,
+                totalBytes,
+                speedBytesPerSecond,
+                etaSeconds,
+              }),
             });
             const measured = modelStream.pipeThrough(new TransformStream<Uint8Array, Uint8Array>({
               transform(chunk, controller) { controller.enqueue(chunk); },
@@ -101,34 +123,55 @@ async function getEngine() {
   return enginePromise;
 }
 
-function messageText(message: Message) {
-  if (typeof message.content === "string") return message.content.trim();
-  return (message.content ?? []).filter((part) => part.type === "text").map((part) => part.text).join("\n").trim();
+function messageFragment(message: Message) {
+  if (typeof message.content === "string") return message.content;
+  return (message.content ?? []).filter((part) => part.type === "text").map((part) => part.text).join("");
 }
 
-async function runPrompt(prompt: string, history: Array<{ role: "user" | "assistant"; content: string }> = [], systemPrompt = SYSTEM_PROMPT) {
+async function runPrompt(
+  prompt: string,
+  history: Array<{ role: "user" | "assistant"; content: string }> = [],
+  systemPrompt = SYSTEM_PROMPT,
+  maxOutputTokens = 600,
+  onText?: (text: string) => void,
+  includeStudentProfile = true,
+) {
   const engine = await getEngine();
   const conversation = await engine.createConversation({
     preface: {
       extra_context: { enable_thinking: false },
       messages: [
-        { role: "system", content: systemPrompt },
-        ...history.slice(-6).map((item) => ({ role: item.role, content: item.content })),
+        { role: "system", content: `${systemPrompt}${includeStudentProfile ? getStudentProfileContext() : ""}` },
+        ...history.slice(-4).map((item) => ({ role: item.role, content: item.content.slice(0, 900) })),
       ],
     },
-    sessionConfig: { maxOutputTokens: 600 },
+    sessionConfig: { maxOutputTokens },
     prefillPrefaceOnInit: true,
   });
   try {
-    const response = await conversation.sendMessage(prompt);
-    return messageText(response);
+    let reply = "";
+    const reader = conversation.sendMessageStreaming(prompt).getReader();
+    try {
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        if (!value) continue;
+        const fragment = messageFragment(value);
+        if (!fragment) continue;
+        reply += fragment;
+        onText?.(reply);
+      }
+    } finally {
+      reader.releaseLock();
+    }
+    return reply.trim();
   } finally {
     await conversation.delete();
   }
 }
 
-export async function localChat(message: string, history: Array<{ role: "user" | "assistant"; content: string }> = []) {
-  const reply = await runPrompt(message, history);
+export async function localChat(message: string, history: Array<{ role: "user" | "assistant"; content: string }> = [], onText?: (text: string) => void) {
+  const reply = await runPrompt(message, history, SYSTEM_PROMPT, 220, onText);
   if (!reply) throw new Error("Yerel model boş yanıt verdi. Bir kez daha deneyin.");
   return reply;
 }
@@ -149,7 +192,7 @@ export type GeneratedQuestion = {
 export async function generateLocalQuestion(subject: string, topic: string, difficulty: string, recentQuestions: string[] = []): Promise<GeneratedQuestion> {
   const recent = recentQuestions.slice(-5).map((item) => item.slice(0, 220)).join("\n---\n");
   const prompt = `Aşağıdaki ölçütlerle özgün, 8. sınıf LGS düzeyinde tek bir çoktan seçmeli soru hazırla. Sadece geçerli JSON döndür; markdown kullanma. Şema: {"subject":"...","topic":"...","difficulty":"Kolay|Orta|Zor","question":"...","options":[{"id":"A","text":"..."},{"id":"B","text":"..."},{"id":"C","text":"..."},{"id":"D","text":"..."}],"answer":"A|B|C|D","explanation":"Çözümü 4-7 numaralı, matematiksel/bilgisel olarak tutarlı adımda açıkla; verilenleri ve yöntemi göster."}. Ders: ${subject}. Ünite: ${topic}. Zorluk: ${difficulty}. Tek doğru seçenek olsun; diğer seçenekler makul çeldirici olsun. Önceki soruları kopyalama veya çok benzerini üretme. Son sorular: ${recent || "yok"}`;
-  const raw = await runPrompt(prompt);
+  const raw = await runPrompt(prompt, [], SYSTEM_PROMPT, 600, undefined, false);
   const json = raw.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "");
   const start = json.indexOf("{");
   const end = json.lastIndexOf("}");

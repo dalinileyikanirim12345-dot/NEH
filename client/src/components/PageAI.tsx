@@ -13,7 +13,7 @@ export default function PageAI({ page, onClose }: Props) {
     if (!message || busy) return;
     setBusy(true); setDraft("");
     try {
-      const response = await localChat(`Sayfa: ${page}. Öğrenci sorusu: ${message}`);
+      const response = await localChat(`Sayfa: ${page}. Öğrenci sorusu: ${message}`, [], setReply);
       setReply(response);
     } catch (error) { const note = error instanceof Error ? error.message : "Yapay Öğretmen 0.5 başlatılamadı."; setReply(note); toast.info(note); }
     finally { setBusy(false); }
