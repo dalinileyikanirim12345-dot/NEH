@@ -22,3 +22,17 @@ Firebase email/password, Google, and phone/SMS sign-in are used for accounts. En
 For desktop or Android packaging, build the frontend with `VITE_BASE_PATH=./ pnpm build:static` before running `packaging/android/build-apk.sh` or copying `dist/public/` to `packaging/desktop/app-dist/` for Electron.
 
 Platform configuration is readable and editable through `webdev.config`. Default settings are initial values, not enforced constraints. The agent may modify the files, commands and configuration or follow the flexible guide for another stack.
+
+## Firebase lider tablosu
+
+Web sürümündeki lider tablosu `leaderboard/{uid}` Firestore koleksiyonunu kullanır. Kullanıcı giriş yaptığında profili oluşturulur; doğru cevap puanları hesap hesabına yazılır ve tüm giriş yapmış kullanıcıların puanları sıralanır.
+
+Firestore kurallarını Firebase projesine uygulamak için Firebase CLI ile proje kökünde şu komutu çalıştır:
+
+```sh
+firebase deploy --only firestore:rules
+```
+
+`dalinileyikanirim12345-dot.github.io` alan adını Firebase Console → Authentication → Settings → Authorized domains bölümüne ekle. Firebase Authentication sağlayıcıları da aynı konsolda açık olmalıdır. GitHub Pages alan adı yetkili değilse giriş, reCAPTCHA ve lider tablosu çalışmaz.
+
+Soru puanları zorluğa göre sabittir: kolay `+3`, orta `+5`, zor `+10`. WhatsApp paylaşımı ve bağlantı kopyalama mevcut tanıtım puanlarını korur; bunlar sırasıyla `+15` ve `+10` olarak Firebase toplamına eklenir.

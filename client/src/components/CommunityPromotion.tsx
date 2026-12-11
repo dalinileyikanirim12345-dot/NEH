@@ -1,12 +1,20 @@
 import { useEffect, useState } from "react";
 import { ArrowUpRight, Award, Copy, ExternalLink, Share2, Star, Trophy } from "lucide-react";
 import { toast } from "sonner";
+import { useAuth } from "../contexts/AuthContext";
 import { isWebDistribution } from "../lib/platform";
+import {
+  addLeaderboardPoints,
+  ensureLeaderboardProfile,
+  subscribeLeaderboard,
+  type LeaderboardEntry,
+} from "../lib/leaderboard";
 
-const STORAGE_KEY = "neh-community-points-v1";
 const SHARE_URL = "https://dalinileyikanirim12345-dot.github.io/NEH/";
 const ADSENSE_CLIENT = "ca-pub-7791441496901644";
 const ADSENSE_SCRIPT_ID = "neh-web-only-adsense";
+
+type CommunityState = { points: number; shared: boolean; copied: boolean };
 
 function WebAdSenseArea() {
   useEffect(() => {
@@ -33,11 +41,9 @@ function WebAdSenseArea() {
   );
 }
 
-type CommunityState = { points: number; shared: boolean; copied: boolean };
-
-function readState(): CommunityState {
+function readState(storageKey: string): CommunityState {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null") as Partial<CommunityState> | null;
+    const saved = JSON.parse(localStorage.getItem(storageKey) || "null") as Partial<CommunityState> | null;
     return {
       points: Math.max(0, Number(saved?.points) || 0),
       shared: Boolean(saved?.shared),
@@ -49,26 +55,88 @@ function readState(): CommunityState {
 }
 
 function getLevel(points: number) {
-  if (points >= 200) return { title: "Efsane Katkıcı", next: "En yüksek seviyeye ulaştın.", start: 200, target: 200 };
-  if (points >= 100) return { title: "Usta Destekçi", next: `${200 - points} puan sonra Efsane Katkıcı`, start: 100, target: 200 };
-  if (points >= 50) return { title: "Aktif Destekçi", next: `${100 - points} puan sonra Usta Destekçi`, start: 50, target: 100 };
-  return { title: "Yeni Başlayan", next: `${50 - points} puan sonra Aktif Destekçi`, start: 0, target: 50 };
+  if (points >= 200) return { title: "Efsane Öğrenci", next: "En yüksek seviyeye ulaştın.", start: 200, target: 200 };
+  if (points >= 100) return { title: "Usta Öğrenci", next: `${200 - points} puan sonra Efsane Öğrenci`, start: 100, target: 200 };
+  if (points >= 50) return { title: "Aktif Öğrenci", next: `${100 - points} puan sonra Usta Öğrenci`, start: 50, target: 100 };
+  return { title: "Yeni Başlayan", next: `${50 - points} puan sonra Aktif Öğrenci`, start: 0, target: 50 };
+}
+
+function displayError() {
+  return "Firebase lider tablosu okunamadı. Firestore kurallarında giriş yapmış kullanıcıların leaderboard koleksiyonunu okuyabildiğini kontrol et.";
 }
 
 export default function CommunityPromotion() {
-  const [state, setState] = useState<CommunityState>(readState);
+  const { user } = useAuth();
+  const storageKey = `neh-community-points-v2:${user?.uid ?? "guest"}`;
+  const [state, setState] = useState<CommunityState>(() => readState(storageKey));
+  const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
+  const [leaderboardLoading, setLeaderboardLoading] = useState(Boolean(user));
+  const [leaderboardError, setLeaderboardError] = useState("");
+
+  useEffect(() => {
+    setState(readState(storageKey));
+  }, [storageKey]);
+
+  useEffect(() => {
+    if (!user) {
+      setEntries([]);
+      setLeaderboardLoading(false);
+      setLeaderboardError("");
+      return;
+    }
+
+    let active = true;
+    setLeaderboardLoading(true);
+    setLeaderboardError("");
+    void ensureLeaderboardProfile(user).catch(() => {
+      if (active) setLeaderboardError(displayError());
+    });
+    const unsubscribe = subscribeLeaderboard(
+      (nextEntries) => {
+        if (!active) return;
+        setEntries(nextEntries);
+        setLeaderboardLoading(false);
+        const ownEntry = nextEntries.find((entry) => entry.uid === user.uid);
+        if (ownEntry) setState((current) => ({ ...current, points: ownEntry.points }));
+      },
+      () => {
+        if (!active) return;
+        setLeaderboardLoading(false);
+        setLeaderboardError(displayError());
+      },
+    );
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [user]);
 
   if (!isWebDistribution()) return null;
 
-  const level = getLevel(state.points);
-  const progress = level.target === level.start ? 100 : Math.min(100, Math.max(4, ((state.points - level.start) / (level.target - level.start)) * 100));
+  const ownEntry = user ? entries.find((entry) => entry.uid === user.uid) : undefined;
+  const points = ownEntry?.points ?? state.points;
+  const level = getLevel(points);
+  const progress = level.target === level.start ? 100 : Math.min(100, Math.max(4, ((points - level.start) / (level.target - level.start)) * 100));
 
   const save = (next: CommunityState) => {
     setState(next);
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      localStorage.setItem(storageKey, JSON.stringify(next));
     } catch {
-      toast.error("Puanlar bu tarayıcıda saklanamadı. Tarayıcı depolama ayarlarını kontrol et.");
+      toast.error("Puan durumu bu tarayıcıda saklanamadı.");
+    }
+  };
+
+  const awardPromotionPoints = async (amount: number) => {
+    if (!user) {
+      save({ ...state, points: state.points + amount });
+      return;
+    }
+    try {
+      await addLeaderboardPoints(user, amount);
+    } catch {
+      toast.error("Puan Firebase'e kaydedilemedi. Firestore bağlantısını kontrol et.");
     }
   };
 
@@ -77,7 +145,8 @@ export default function CommunityPromotion() {
     const text = encodeURIComponent(`Öğrenci Hayatı LGS çalışma alanına göz at: ${link}`);
     window.open(`https://wa.me/?text=${text}`, "_blank", "noopener,noreferrer");
     if (!state.shared) {
-      save({ ...state, shared: true, points: state.points + 15 });
+      save({ ...state, shared: true });
+      void awardPromotionPoints(15);
       toast.success("WhatsApp paylaşım penceresi açıldı; +15 tanıtım puanı kazandın.");
     } else {
       toast.info("WhatsApp paylaşım bağlantısı açıldı. Bu işlem için puanını daha önce aldın.");
@@ -89,7 +158,8 @@ export default function CommunityPromotion() {
     try {
       await navigator.clipboard.writeText(link);
       if (!state.copied) {
-        save({ ...state, copied: true, points: state.points + 10 });
+        save({ ...state, copied: true });
+        void awardPromotionPoints(10);
         toast.success("Bağlantı kopyalandı; +10 tanıtım puanı kazandın.");
       } else {
         toast.success("Bağlantı kopyalandı. Bu işlem için puanını daha önce aldın.");
@@ -103,13 +173,13 @@ export default function CommunityPromotion() {
     <section className="community-promo" id="community-promo" aria-labelledby="community-promo-title">
       <div className="community-promo-header">
         <div className="community-promo-heading">
-          <span className="community-promo-kicker"><Share2 size={13} /> WEB TOPLULUĞU</span>
-          <h2 id="community-promo-title">Puan, Paylaşım ve Liderlik Merkezi</h2>
-          <p>Öğrenci Hayatı’nı arkadaşlarınla paylaş, destekçi rozetlerini aç ve web topluluğuna katıl.</p>
+          <span className="community-promo-kicker"><Share2 size={13} /> FIREBASE TOPLULUĞU</span>
+          <h2 id="community-promo-title">Puan ve Liderlik Merkezi</h2>
+          <p>Doğru cevapladığın sorular Firebase hesabındaki puanına eklenir ve lider tablosunda görünür.</p>
         </div>
         <div className="community-points-badge" aria-live="polite">
           <span>Toplam puanın</span>
-          <strong>{state.points} <small>puan</small></strong>
+          <strong>{points} <small>puan</small></strong>
         </div>
       </div>
 
@@ -133,31 +203,41 @@ export default function CommunityPromotion() {
 
         <div className="community-promo-card community-level-card">
           <div className="community-level-top">
-            <span className="community-card-kicker">DESTEKÇİ SEVİYEN</span>
+            <span className="community-card-kicker">ÖĞRENME SEVİYEN</span>
             <Award size={20} aria-hidden="true" />
           </div>
           <h3>{level.title}</h3>
           <p>{level.next}</p>
-          <div className="community-progress-track" role="progressbar" aria-label="Bir sonraki rozet ilerlemesi" aria-valuenow={Math.round(progress)} aria-valuemin={0} aria-valuemax={100}>
+          <div className="community-progress-track" role="progressbar" aria-label="Bir sonraki seviye ilerlemesi" aria-valuenow={Math.round(progress)} aria-valuemin={0} aria-valuemax={100}>
             <span style={{ width: `${progress}%` }} />
           </div>
-          <div className="community-progress-meta"><span>Paylaşım puanların</span><strong>{state.points} puan</strong></div>
+          <div className="community-progress-meta"><span>Firebase puanın</span><strong>{points} puan</strong></div>
+          <div className="community-points-rules"><span>Kolay <b>+3</b></span><span>Orta <b>+5</b></span><span>Zor <b>+10</b></span></div>
         </div>
 
-        <div className="community-promo-card community-local-board">
+        <div className="community-promo-card community-leaderboard-card">
           <div className="community-level-top">
-            <span className="community-card-kicker">CİHAZINDAKİ LİDERLİK</span>
+            <span className="community-card-kicker">FIREBASE LİDER TABLOSU</span>
             <Trophy size={20} aria-hidden="true" />
           </div>
-          <h3>Bu tarayıcıdaki puanın</h3>
-          <div className="community-local-row"><span><b>Sen</b><small>Yalnızca bu cihazda saklanır</small></span><strong>{state.points} puan</strong></div>
-          <a className="community-github-link" href="https://github.com/dalinileyikanirim12345-dot/NEH/stargazers" target="_blank" rel="noopener noreferrer">GitHub destekçilerini gör <ArrowUpRight size={14} /></a>
+          <h3>Öğrenciler ve puanları</h3>
+          {leaderboardLoading && <p className="community-board-status">Hesaplar yükleniyor…</p>}
+          {!leaderboardLoading && leaderboardError && <p className="community-board-status community-board-error">{leaderboardError}</p>}
+          {!leaderboardLoading && !leaderboardError && entries.length === 0 && <p className="community-board-status">İlk doğru cevabını verince Firebase lider tablosunda görüneceksin.</p>}
+          {!leaderboardLoading && !leaderboardError && entries.length > 0 && <ol className="community-leaderboard-list">
+            {entries.map((entry, index) => <li key={entry.id} className={entry.uid === user?.uid ? "is-current-user" : ""}>
+              <span className="community-rank">{index + 1}</span>
+              <span className="community-user-name">{entry.displayName}{entry.uid === user?.uid && <small>Sen</small>}</span>
+              <strong>{entry.points} <small>puan</small></strong>
+            </li>)}
+          </ol>}
+          <p className="community-board-note">Giriş yapan Firebase hesapları puanlarıyla birlikte listelenir.</p>
         </div>
       </div>
 
       <WebAdSenseArea />
 
-      <p className="community-promo-note">Puanlar bu tarayıcıda saklanan tanıtım rozetleridir; gerçek paylaşım veya GitHub yıldızı doğrulanmaz. Kişisel puanın başka kullanıcılara gönderilmez.</p>
+      <p className="community-promo-note">Kolay soru +3, orta soru +5, zor soru +10 puandır. Puanlar doğru cevap verildiğinde giriş yapan Firebase hesabına kaydedilir.</p>
     </section>
   );
 }

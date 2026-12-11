@@ -5,7 +5,7 @@ import { OFFLINE_PACK_SIZE, getOfflineQuestion, hasOfflineQuestionPack, saveOffl
 import { canRequestOnlineQuestions, fetchOnlineQuestion } from "../lib/onlineQuestions";
 import { explainLocalQuestion, generateLocalQuestion, getLocalAiState, subscribeLocalAi } from "../lib/localAi";
 
-type Props = { offlineMode: boolean; onQuestionAnswered?: () => void };
+type Props = { offlineMode: boolean; onQuestionAnswered?: (question: Question, correct: boolean) => void };
 type QuestionSource = "online" | "local" | "bank";
 type Feedback = { correct: boolean; title: string; shortText?: string; longText?: string };
 
@@ -134,9 +134,10 @@ export default function QuestionArea({ offlineMode, onQuestionAnswered }: Props)
     if (!question || !selected || feedback || explaining) return;
     const answer = question.answer.toUpperCase();
     const correctChoice = question.options.find((option) => option.id.toUpperCase() === answer);
-    onQuestionAnswered?.();
+    const correct = selected.toUpperCase() === answer;
+    onQuestionAnswered?.(question, correct);
 
-    if (selected.toUpperCase() === answer) {
+    if (correct) {
       const brief = shortExplanation(question.explanation);
       setFeedback({
         correct: true,

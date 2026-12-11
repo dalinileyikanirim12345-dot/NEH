@@ -1,0 +1,35 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /leaderboard/{userId} {
+      allow read: if request.auth != null;
+
+      allow create: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly(['uid', 'displayName', 'points', 'updatedAt'])
+        && request.resource.data.uid == userId
+        && request.resource.data.displayName is string
+        && (
+          request.resource.data.points == 0
+          || request.resource.data.points == 3
+          || request.resource.data.points == 5
+          || request.resource.data.points == 10
+          || request.resource.data.points == 15
+        );
+
+      allow update: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly(['uid', 'displayName', 'points', 'updatedAt'])
+        && request.resource.data.uid == userId
+        && request.resource.data.displayName is string
+        && (
+          request.resource.data.points == resource.data.points
+          || request.resource.data.points == resource.data.points + 3
+          || request.resource.data.points == resource.data.points + 5
+          || request.resource.data.points == resource.data.points + 10
+          || request.resource.data.points == resource.data.points + 15
+        );
+    }
+  }
+}

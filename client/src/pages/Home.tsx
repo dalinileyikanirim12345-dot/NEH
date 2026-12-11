@@ -13,8 +13,10 @@ import {
   LayoutDashboard,
   ListChecks,
   LogOut,
+  Maximize2,
   Menu,
   Mic,
+  Minimize2,
   MoreHorizontal,
   Pause,
   Play,
@@ -35,6 +37,7 @@ import type { Question } from "../data/questionBank";
 import { OFFLINE_PACK_SIZE, getOfflineQuestion, hasOfflineQuestionPack, saveOfflineQuestionPack } from "../lib/offlineQuestions";
 import { containsOffensiveLanguage, moderationWarning } from "../lib/contentFilter";
 import { publicAsset } from "../lib/assets";
+import { addLeaderboardPoints, pointsForDifficulty } from "../lib/leaderboard";
 import { generateLocalQuestion, getLocalAiState, localAiSupported, localChat, subscribeLocalAi } from "../lib/localAi";
 import { isWebDistribution } from "../lib/platform";
 import { useAuth } from "../contexts/AuthContext";
@@ -248,6 +251,7 @@ export default function Home() {
   const [selectedChoice, setSelectedChoice] = useState<string | null>(null);
   const [currentQuestion, setCurrentQuestion] = useState<Question | null>(null);
   const [isQuestionLoading, setIsQuestionLoading] = useState(false);
+  const [isChatFullscreen, setIsChatFullscreen] = useState(false);
   const [aiState, setAiState] = useState(getLocalAiState);
   const [offlineMode, setOfflineMode] = useState(() => localStorage.getItem("neh-offline-mode") === "true" || (typeof navigator !== "undefined" && !navigator.onLine));
   const [offlineQuestionPack, setOfflineQuestionPack] = useState(hasOfflineQuestionPack);
@@ -267,6 +271,7 @@ export default function Home() {
   const [showFinal20, setShowFinal20] = useState(false);
   const [studentPanel, setStudentPanel] = useState<"Hedefim" | "Deneme analizleri" | null>(null);
   const recognitionRef = useRef<any>(null);
+  const chatFeedRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const availableTopics = (subjectFilter === "Tümü" ? Object.values(topicCatalog).flat() : topicCatalog[subjectFilter] ?? []).sort((a, b) => a.localeCompare(b, "tr"));
   const profileFullName = user?.displayName?.trim() || [profileName, profileLastName].filter(Boolean).join(" ");
@@ -274,8 +279,26 @@ export default function Home() {
   const downloadedModelProgress = aiState.totalBytes && aiState.downloadedBytes !== undefined ? Math.min(100, Math.floor(aiState.downloadedBytes / aiState.totalBytes * 10_000) / 100) : undefined;
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: streamingMessageId ? "auto" : "smooth" });
+    const feed = chatFeedRef.current;
+    if (!feed) return;
+    const distanceFromBottom = feed.scrollHeight - feed.scrollTop - feed.clientHeight;
+    if (distanceFromBottom > 96 && streamingMessageId) return;
+    feed.scrollTo({ top: feed.scrollHeight, behavior: streamingMessageId ? "auto" : "smooth" });
   }, [messages, isSending, streamingMessageId]);
+
+  useEffect(() => {
+    if (!isChatFullscreen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsChatFullscreen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isChatFullscreen]);
+
+  useEffect(() => {
+    document.body.style.overflow = isChatFullscreen ? "hidden" : "";
+    return () => { document.body.style.overflow = ""; };
+  }, [isChatFullscreen]);
 
   useEffect(() => subscribeLocalAi(setAiState), []);
 
@@ -317,6 +340,17 @@ export default function Home() {
     utterance.onend = () => setIsPlaying(null);
     setIsPlaying(id);
     window.speechSynthesis.speak(utterance);
+  };
+
+  const recordQuestionAnswer = (question: Question, correct: boolean) => {
+    const nextCount = readDailyQuestionCount() + 1;
+    localStorage.setItem("neh-daily-question-progress", JSON.stringify({ date: localDateKey(), count: nextCount }));
+    setQuestionsSolved(nextCount);
+    if (!correct || !user) return;
+    const points = pointsForDifficulty(question.difficulty);
+    void addLeaderboardPoints(user, points)
+      .then(() => toast.success(`Doğru cevap! +${points} puan`))
+      .catch(() => toast.info("Cevabın doğru; puan Firebase bağlantısı düzeldiğinde yeniden eşitlenebilir."));
   };
 
   const pickQuestion = async (subject = subjectFilter, topic = topicFilter, difficulty = difficultyFilter) => {
@@ -362,9 +396,12 @@ export default function Home() {
       return;
     }
     const sentMode = mode;
+    const answeredQuestion = sentMode === "solve" ? currentQuestion : null;
+    const answeredCorrect = Boolean(answeredQuestion && selectedChoice?.toUpperCase() === answeredQuestion.answer.toUpperCase());
     const studentMessage: Message = { id: crypto.randomUUID(), role: "student", text: mode === "solve" ? quizDisplayText : text, time: getTime() };
     setMessages((current) => [...current, studentMessage].slice(-40));
     setDraft("");
+    if (answeredQuestion) recordQuestionAnswer(answeredQuestion, answeredCorrect);
     if (sentMode === "solve") void pickQuestion();
     setIsSending(true);
     let streamId: string | null = null;
@@ -412,11 +449,6 @@ export default function Home() {
       setMessages((current) => streamId
         ? current.map((message) => message.id === streamId ? coachMessage : message)
         : [...current, coachMessage].slice(-40));
-      if (sentMode === "solve") {
-        const nextCount = readDailyQuestionCount() + 1;
-        localStorage.setItem("neh-daily-question-progress", JSON.stringify({ date: localDateKey(), count: nextCount }));
-        setQuestionsSolved(nextCount);
-      }
       if (sentMode === "voice") window.setTimeout(() => speak(reply, coachMessage.id), 180);
     } catch (error) {
       if (streamId) setMessages((current) => current.filter((message) => message.id !== streamId));
@@ -557,9 +589,9 @@ export default function Home() {
           </div>
 
           <div className="workspace-grid">
-            <section className="chat-panel">
-              <div className="panel-head"><div className="panel-title"><div className="coach-avatar"><Sparkles size={17} /></div><div><div className="eyebrow">YAPAY ÖĞRETMEN 0.5</div><h2>LGS çalışma öğretmenin <span className="live-pulse" /></h2></div></div><button className="more-button" aria-label="Sohbet seçenekleri"><MoreHorizontal size={19} /></button></div>
-              <div className="chat-feed">
+            <section className={`chat-panel ${isChatFullscreen ? "chat-panel-fullscreen" : ""}`}>
+              <div className="panel-head"><div className="panel-title"><div className="coach-avatar"><Sparkles size={17} /></div><div><div className="eyebrow">YAPAY ÖĞRETMEN 0.5</div><h2>LGS çalışma öğretmenin <span className="live-pulse" /></h2></div></div><div className="panel-head-actions"><button className="more-button" type="button" onClick={() => setIsChatFullscreen((value) => !value)} aria-label={isChatFullscreen ? "Sohbeti küçült" : "Sohbeti tam ekran aç"} title={isChatFullscreen ? "Tam ekrandan çık" : "Tam ekran sohbet"}>{isChatFullscreen ? <Minimize2 size={18} /> : <Maximize2 size={18} />}</button><button className="more-button" type="button" aria-label="Sohbet seçenekleri"><MoreHorizontal size={19} /></button></div></div>
+              <div className="chat-feed" ref={chatFeedRef}>
                 <div className="day-divider"><span>BUGÜN, {getTodayLabel()}</span></div>
                 {messages.map((message) => (
                   <div key={message.id} className={`message-row ${message.role === "student" ? "student-row" : ""}`}>
@@ -613,7 +645,7 @@ export default function Home() {
             <div className="academy-launch-copy"><span className="eyebrow">MEGA AKADEMİ / DERS AKIŞI</span><h2 id="academy-launch-title">Konuyu öğren, örneği incele, mini testle pekiştir.</h2><p>Ders ve ünite seç; konu özeti ile başla, çözülmüş örneği gör ve hazır olduğunda mini testi kendin kontrol et.</p><div className="academy-steps"><span>01 · Konu özeti</span><span>02 · Örnek çözüm</span><span>03 · Mini test</span></div></div>
             <button type="button" className="academy-open-button" onClick={() => { setShowMega(true); setActiveNav("Mega Akademi"); }}><Sparkles size={15} /> Akademiyi aç <ArrowUpRight size={15} /></button>
           </section>
-          <Suspense fallback={<div className="question-area-loading" role="status">Soru alanı açılıyor…</div>}><QuestionArea offlineMode={offlineMode} onQuestionAnswered={() => { const nextCount = readDailyQuestionCount() + 1; localStorage.setItem("neh-daily-question-progress", JSON.stringify({ date: localDateKey(), count: nextCount })); setQuestionsSolved(nextCount); }} /></Suspense>
+          <Suspense fallback={<div className="question-area-loading" role="status">Soru alanı açılıyor…</div>}><QuestionArea offlineMode={offlineMode} onQuestionAnswered={recordQuestionAnswer} /></Suspense>
 
               <div className="quick-section"><div className="quick-section-head"><div><div className="section-kicker"><span /> HIZLI GÖREVLER</div><h2>Bir sonraki adımı seç</h2></div><span className="quick-caption">tek tıkla hazır komut</span></div><div className="quick-grid">{quickActions.map(({ label, prompt, icon: Icon }) => <button key={label} className="quick-card" onClick={() => handleQuickAction(prompt)}><div className="quick-icon"><Icon size={17} /></div><span>{label}</span><ArrowUpRight size={15} /></button>)}</div></div>
         </section>
