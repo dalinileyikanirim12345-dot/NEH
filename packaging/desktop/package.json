@@ -10,7 +10,7 @@
   "build": {
     "appId": "com.neh.ogrencihayati.school",
     "productName": "Ogrenci Hayati Okul",
-    "files": ["main.cjs", "package.json", "../../index.html", "../../audio/**/*", "../../gifs/**/*", "../../videos/**/*", "../../*.png"],
+    "files": ["main.cjs", "package.json", "app-dist/**/*"],
     "win": { "target": [{ "target": "portable", "arch": ["x64"] }] },
     "portable": { "artifactName": "ogrenci-hayati-okul.exe" },
     "directories": { "output": "dist" }

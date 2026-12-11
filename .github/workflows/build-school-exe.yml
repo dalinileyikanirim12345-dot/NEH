@@ -13,6 +13,14 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Prepare embedded school app
+        shell: bash
+        run: |
+          rm -rf packaging/desktop/app-dist
+          mkdir -p packaging/desktop/app-dist
+          cp index.html packaging/desktop/app-dist/
+          cp -R audio gifs videos packaging/desktop/app-dist/
+          cp *.png packaging/desktop/app-dist/ 2>/dev/null || true
       - name: Install desktop builder
         working-directory: packaging/desktop
         run: npm install
