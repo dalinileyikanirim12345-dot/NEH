@@ -11,6 +11,11 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: gh-pages
+      - name: Load school edition files
+        shell: bash
+        run: |
+          git fetch origin gh-pages
+          git checkout FETCH_HEAD -- index.html audio gifs videos packaging/desktop
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
