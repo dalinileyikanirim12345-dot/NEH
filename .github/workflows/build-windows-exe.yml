@@ -49,6 +49,31 @@ jobs:
       - name: Build portable EXE
         working-directory: packaging/desktop
         run: npm run dist:win -- --x64
+      - name: Smoke-test the packaged EXE startup
+        shell: pwsh
+        run: |
+          $exePath = "dist/desktop/ogrenci-hayati-setup.exe"
+          $smokeLog = Join-Path $env:RUNNER_TEMP "neh-desktop-smoke.log"
+          Remove-Item -LiteralPath $smokeLog -Force -ErrorAction SilentlyContinue
+          $env:NEH_DESKTOP_SMOKE_LOG = $smokeLog
+          $process = Start-Process -FilePath $exePath -ArgumentList "--smoke-test" -PassThru
+          $deadline = (Get-Date).AddMinutes(5)
+          $passed = $false
+          while ((Get-Date) -lt $deadline) {
+            if (Test-Path -LiteralPath $smokeLog) {
+              $log = Get-Content -LiteralPath $smokeLog -Raw
+              if ($log.Contains("SMOKE_PASS")) { $passed = $true; break }
+              if ($log.Contains("SMOKE_FAIL")) { throw "EXE startup smoke test failed:`n$log" }
+            }
+            if ($process.HasExited -and $process.ExitCode -ne 0) { throw "Packaged EXE exited with code $($process.ExitCode)." }
+            Start-Sleep -Seconds 5
+          }
+          if (-not $passed) {
+            $details = if (Test-Path -LiteralPath $smokeLog) { Get-Content -LiteralPath $smokeLog -Raw } else { "No startup diagnostics were written." }
+            throw "Packaged EXE did not reach a rendered app within five minutes.`n$details"
+          }
+          Write-Host (Get-Content -LiteralPath $smokeLog -Raw)
+          Remove-Item Env:NEH_DESKTOP_SMOKE_LOG -ErrorAction SilentlyContinue
       - name: Prepare complete ZIP package and enforce size limits
         shell: pwsh
         run: |
@@ -64,10 +89,12 @@ jobs:
           ÖĞRENCİ HAYATI — TAM ÇEVRİMDIŞI WINDOWS PAKETİ
 
           ogrenci-hayati-setup.exe, Qwen3-4B INT4 yerel AI modelini içerir; model ilk açılışta indirilmez.
+          .part01, .part02 gibi parça dosyaları tek başına çalıştırılamaz; önce tüm parçaları birleştir.
           Bu dosya ve tam ZIP paketi GitHub'ın 2 GiB tek dosya sınırı nedeniyle ayrı ayrı parçalara bölünmüş halde yayımlanır.
           İstediğin dosyanın .part01 ve sonraki tüm parçalarını aynı klasöre indir.
           Birleştirmek için PowerShell'de çalıştır: .\Join-Release-Parts.ps1 -FileName .\ogrenci-hayati-setup.exe
           ZIP için dosya adını ogrenci-hayati-lgs-mega-max.zip olarak kullan; ardından ZIP'i 7-Zip ile çıkar.
+          Model ilk açılışta cihaz belleği kullanır; 8 GB veya üzeri RAM önerilir.
           Uygulama web sitesine yönlenmez. İlk girişten sonra Firebase oturumu cihazda saklanır.
           SHA256SUMS.txt, tam EXE dosyasının bütünlük kontrolü içindir.
           "@ | Set-Content -Path dist/zip-package/OKU-ONCE.txt -Encoding utf8
