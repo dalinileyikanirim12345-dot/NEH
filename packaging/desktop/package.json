@@ -1,0 +1,18 @@
+{
+  "name": "neh-school-desktop",
+  "version": "1.1.0",
+  "description": "Öğrenci Hayatı — çevrimdışı LGS çalışma merkezi",
+  "main": "main.cjs",
+  "author": "NEH",
+  "license": "UNLICENSED",
+  "scripts": { "dist:win": "electron-builder --win portable --x64" },
+  "devDependencies": { "electron": "^36.3.2", "electron-builder": "^26.0.12" },
+  "build": {
+    "appId": "com.neh.ogrencihayati.school",
+    "productName": "Ogrenci Hayati Okul",
+    "files": ["main.cjs", "package.json", "app-dist/**/*"],
+    "win": { "target": [{ "target": "portable", "arch": ["x64"] }] },
+    "portable": { "artifactName": "ogrenci-hayati-okul.exe" },
+    "directories": { "output": "dist" }
+  }
+}
