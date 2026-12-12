@@ -982,3 +982,5 @@ h1 em { color: var(--cyan); }
 .model-start { display:inline-flex; align-items:center; gap:7px; padding:11px 16px; color:#061013; background:var(--cyan); border:0; border-radius:10px; font-size:13px; font-weight:700; cursor:pointer; }
 .model-start:disabled { opacity:.5; cursor:not-allowed; }
 @media (max-width:600px) { .model-dialog.model-dialog { padding:16px; } .model-dialog-actions > button { flex:1; justify-content:center; } .question-area-tools { margin-left:0; justify-content:flex-start; width:100%; } .question-area-head { flex-wrap:wrap; } }
+.model-note { display:flex; align-items:center; gap:6px; margin:0; color:var(--text-muted); font-size:12px; }
+.model-row.is-unavailable { opacity:.45; }

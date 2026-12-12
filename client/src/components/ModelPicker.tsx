@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Check, Cpu, Download, HardDrive, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { LOCAL_MODELS, getLocalAiState, getModel, isModelDownloaded, localAiSupported, removeLocalModel, selectLocalModel, subscribeLocalAi } from "../lib/localAi";
+import { LOCAL_MODELS, detectBackend, downloadSizeMB, getLocalAiState, getModel, isModelDownloaded, modelAvailableOn, removeLocalModel, selectLocalModel, subscribeLocalAi, type LocalBackend } from "../lib/localAi";
 
 type Props = { context?: string };
 
@@ -20,11 +20,18 @@ export default function ModelPicker({ context = "Yapay öğretmen" }: Props) {
   const [open, setOpen] = useState(false);
   const [candidate, setCandidate] = useState(ai.modelId ?? LOCAL_MODELS.find((model) => model.recommended)!.id);
   const [cached, setCached] = useState<Record<string, boolean>>({});
-  const supported = localAiSupported();
+  const [backend, setBackend] = useState<LocalBackend | null>(null);
+  const supported = backend !== null;
   const busy = ai.status === "downloading" || ai.status === "preparing";
   const active = getModel(ai.modelId);
 
   useEffect(() => subscribeLocalAi(setAi), []);
+  useEffect(() => { if (open) detectBackend().then(setBackend); }, [open]);
+  useEffect(() => {
+    if (backend !== "cpu") return;
+    const current = getModel(candidate);
+    if (current && !current.cpu) setCandidate(LOCAL_MODELS.find((model) => model.recommended)!.id);
+  }, [backend, candidate]);
 
   useEffect(() => {
     if (!open || !supported) return;
@@ -54,6 +61,7 @@ export default function ModelPicker({ context = "Yapay öğretmen" }: Props) {
   const progress = ai.totalBytes && ai.downloadedBytes !== undefined ? Math.min(100, Math.round((ai.downloadedBytes / ai.totalBytes) * 100)) : 0;
   const triggerLabel = busy ? `${active?.name ?? "Model"} · %${progress}` : active ? `${active.name}${ai.status === "ready" ? " · hazır" : ""}` : "Yapay zeka seç";
   const chosen = getModel(candidate)!;
+  const chosenSize = downloadSizeMB(chosen, backend ?? "webgpu-f16");
   const candidateLoaded = ai.modelId === candidate && ai.status === "ready";
 
   return (
@@ -73,15 +81,20 @@ export default function ModelPicker({ context = "Yapay öğretmen" }: Props) {
           </DialogDescription>
         </div>
 
-        {!supported && <p className="model-warning" role="alert">Bu tarayıcı WebGPU desteklemiyor. Chrome veya Edge&apos;in güncel sürümünü kullan. O zamana kadar hazır soru bankası çalışmaya devam eder.</p>}
+        {backend === null && <p className="model-note"><Loader2 size={13} className="spin" aria-hidden="true" /> Cihazın kontrol ediliyor…</p>}
+        {backend === "cpu" && <p className="model-warning">Bu cihazda ekran kartı hızlandırması (WebGPU) yok. Küçük modeller işlemcide çalışır: iner ve çalışır ama cevaplar daha yavaş gelir. Büyük modeller için bilgisayarda Chrome veya Edge kullan.</p>}
+        {backend === "webgpu-f32" && <p className="model-note">Ekran kartı hızlandırması açık (uyumluluk modu).</p>}
+        {backend === "webgpu-f16" && <p className="model-note">Ekran kartı hızlandırması açık.</p>}
 
         <div className="model-list" role="radiogroup" aria-label="Yapay zeka modelleri">
           {LOCAL_MODELS.map((model) => {
             const selected = candidate === model.id;
             const isActive = ai.modelId === model.id;
+            const available = backend === null || modelAvailableOn(model, backend);
+            const size = downloadSizeMB(model, backend ?? "webgpu-f16");
             return (
-              <div key={model.id} className={`model-row ${selected ? "is-selected" : ""}`}>
-                <button type="button" role="radio" aria-checked={selected} className="model-row-main" onClick={() => setCandidate(model.id)} disabled={busy}>
+              <div key={model.id} className={`model-row ${selected ? "is-selected" : ""} ${available ? "" : "is-unavailable"}`}>
+                <button type="button" role="radio" aria-checked={selected} className="model-row-main" onClick={() => setCandidate(model.id)} disabled={busy || !available}>
                   <span className="model-radio" aria-hidden="true">{selected && <Check size={12} />}</span>
                   <span className="model-row-copy">
                     <span className="model-row-title">
@@ -91,9 +104,9 @@ export default function ModelPicker({ context = "Yapay öğretmen" }: Props) {
                       {isActive && ai.status === "ready" && <em className="model-tag is-live">KULLANILIYOR</em>}
                       {cached[model.id] && !(isActive && ai.status === "ready") && <em className="model-tag is-cached">İNDİRİLDİ</em>}
                     </span>
-                    <span className="model-row-desc">{model.description}</span>
+                    <span className="model-row-desc">{available ? model.description : "Bu cihazda açılamaz: WebGPU gerekli."}</span>
                     <span className="model-row-meta">
-                      <span><Download size={12} aria-hidden="true" /> {formatMB(model.sizeMB)}</span>
+                      <span><Download size={12} aria-hidden="true" /> {formatMB(size)}</span>
                       <span><HardDrive size={12} aria-hidden="true" /> ~{formatMB(model.memoryMB)} bellek</span>
                       <span className="model-quality" aria-label={`Kalite ${model.quality} / 4`}>{[1, 2, 3, 4].map((level) => <i key={level} className={level <= model.quality ? "on" : ""} />)}</span>
                     </span>
@@ -126,7 +139,7 @@ export default function ModelPicker({ context = "Yapay öğretmen" }: Props) {
           <button type="button" className="model-skip" onClick={() => setOpen(false)}>Şimdilik indirme</button>
           <button type="button" className="model-start" onClick={start} disabled={!supported || busy || candidateLoaded}>
             {busy ? <Loader2 size={15} className="spin" aria-hidden="true" /> : <Download size={15} aria-hidden="true" />}
-            {candidateLoaded ? "Bu model kullanılıyor" : cached[candidate] ? `${chosen.name} modelini aç` : `${chosen.name} indir · ${formatMB(chosen.sizeMB)}`}
+            {candidateLoaded ? "Bu model kullanılıyor" : cached[candidate] ? `${chosen.name} modelini aç` : `${chosen.name} indir · ${formatMB(chosenSize)}`}
           </button>
         </div>
       </DialogContent>
