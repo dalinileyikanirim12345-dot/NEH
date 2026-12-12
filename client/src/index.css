@@ -929,3 +929,11 @@ h1 em { color: var(--cyan); }
   .chat-panel-fullscreen .panel-head { min-height: 66px; }
   .community-leaderboard-list { max-height: 230px; }
 }
+
+.auth-carousel-controls { display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: 130px; margin: 14px 0 0; }
+.auth-carousel-controls > button { width: 30px; height: 30px; display: grid; place-items: center; padding: 0; color: #9bb6ba; border: 1px solid rgba(99,230,226,.18); border-radius: 8px; background: rgba(99,230,226,.04); }
+.auth-carousel-controls > button:hover { color: #071016; border-color: var(--cyan); background: var(--cyan); }
+.auth-carousel-dots { display: flex; align-items: center; gap: 5px; }
+.auth-carousel-dot { width: 6px; height: 6px; padding: 0; border-radius: 999px; background: #49636a; transition: width .2s ease, background .2s ease; }
+.auth-carousel-dot.active { width: 20px; background: var(--cyan); box-shadow: 0 0 9px rgba(99,230,226,.45); }
+@media (prefers-reduced-motion: reduce) { .auth-carousel-dot { transition: none; } }

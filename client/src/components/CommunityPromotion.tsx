@@ -187,7 +187,7 @@ export default function CommunityPromotion() {
         <div className="community-promo-card community-actions-card">
           <span className="community-card-kicker">PAYLAŞ & DESTEKLE</span>
           <h3>Topluluğa katkı ver</h3>
-          <p>Paylaşım bağlantısını başlat veya projeyi GitHub’da incele.</p>
+            <p>Bağlantıyı paylaş veya projeyi GitHub’da yıldızlayarak destekle.</p>
           <div className="community-action-list">
             <button type="button" className="community-action-button community-whatsapp" onClick={shareOnWhatsApp}>
               <Share2 size={16} /> WhatsApp’ta paylaş <b>{state.shared ? "Tamamlandı" : "+15"}</b>
@@ -196,7 +196,7 @@ export default function CommunityPromotion() {
               <Copy size={16} /> Bağlantıyı kopyala <b>{state.copied ? "Tamamlandı" : "+10"}</b>
             </button>
             <a className="community-action-button" href="https://github.com/dalinileyikanirim12345-dot/dalinileyikanirim12345-dot.github.io" target="_blank" rel="noopener noreferrer">
-              <Star size={16} /> GitHub projesini incele <ExternalLink size={14} />
+              <Star size={16} /> GitHub’da yıldız ver <ExternalLink size={14} />
             </a>
           </div>
         </div>
