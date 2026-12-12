@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Check, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { questionBank, type Question } from "../data/questionBank";
+import ModelPicker from "./ModelPicker";
 
 type Props = { onClose: () => void };
 type Stage = "summary" | "example" | "quiz";
@@ -142,7 +143,10 @@ export default function MegaLearningHub({ onClose }: Props) {
             <h2>Konu konu öğren</h2>
             <p>Önce konuyu gözden geçir, örneği incele ve mini testte kendini dene.</p>
           </div>
-          <button className="academy-close" type="button" onClick={onClose} aria-label="Kapat"><X size={19} /></button>
+          <div className="academy-header-tools">
+            <ModelPicker context="Mega Akademi" />
+            <button className="academy-close" type="button" onClick={onClose} aria-label="Kapat"><X size={19} /></button>
+          </div>
         </header>
 
         <div className="academy-layout">

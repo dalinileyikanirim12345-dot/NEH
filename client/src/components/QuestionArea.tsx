@@ -3,7 +3,8 @@ import { ArrowRight, BookOpen, Check, Download, Loader2, Sparkles } from "lucide
 import { questionBank, type Question } from "../data/questionBank";
 import { OFFLINE_PACK_SIZE, getOfflineQuestion, hasOfflineQuestionPack, saveOfflineQuestionPack } from "../lib/offlineQuestions";
 import { canRequestOnlineQuestions, fetchOnlineQuestion } from "../lib/onlineQuestions";
-import { explainLocalQuestion, generateLocalQuestion, getLocalAiState, localAiSupported, subscribeLocalAi } from "../lib/localAi";
+import { explainLocalQuestion, generateLocalQuestion, getLocalAiState, getLocalModelLabel, localAiSupported, subscribeLocalAi } from "../lib/localAi";
+import ModelPicker from "./ModelPicker";
 
 type Props = { offlineMode: boolean; onQuestionAnswered?: (question: Question, correct: boolean) => void };
 type QuestionSource = "online" | "local" | "bank";
@@ -189,7 +190,7 @@ export default function QuestionArea({ offlineMode, onQuestionAnswered }: Props)
     }
   };
 
-  const sourceLabel = source === "online" ? "CANLI SORU SERVİSİ" : source === "local" ? "YAPAY ÖĞRETMEN 0.5" : source === "bank" ? "HAZIR SORU BANKASI" : "SORU HENÜZ YÜKLENMEDİ";
+  const sourceLabel = source === "online" ? "CANLI SORU SERVİSİ" : source === "local" ? getLocalModelLabel().toLocaleUpperCase("tr") : source === "bank" ? "HAZIR SORU BANKASI" : "SORU HENÜZ YÜKLENMEDİ";
   const modelProgress = aiState.totalBytes && aiState.downloadedBytes !== undefined ? Math.min(100, Math.floor(aiState.downloadedBytes / aiState.totalBytes * 10_000) / 100) : undefined;
 
   return (
@@ -201,7 +202,10 @@ export default function QuestionArea({ offlineMode, onQuestionAnswered }: Props)
           <h2 id="question-area-title">Soru alanı</h2>
           <p>Filtreleri belirle, soruyu yalnızca istediğinde yükle. Cevap kontrol edilmeden soru değişmez.</p>
         </div>
-        <span className={`question-source-badge ${source ?? "idle"}`}>{sourceLabel}</span>
+        <div className="question-area-tools">
+          <span className={`question-source-badge ${source ?? "idle"}`}>{sourceLabel}</span>
+          <ModelPicker context="Soru alanı" />
+        </div>
       </div>
 
       <div className="question-filters question-area-filters" aria-label="Soru filtreleri">
