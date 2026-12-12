@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { browserLocalPersistence, indexedDBLocalPersistence, onAuthStateChanged, setPersistence, signOut, type User } from "firebase/auth";
 import { auth } from "@/lib/firebase";
+import { ensureLeaderboardProfile } from "@/lib/leaderboard";
 
 type AuthContextValue = { user: User | null; loading: boolean; offlineGuest: boolean; enterOfflineGuest: () => void; logout: () => Promise<void> };
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -22,8 +23,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (disposed) return;
         unsubscribe = onAuthStateChanged(auth, (nextUser) => {
           if (nextUser) {
-            try { localStorage.removeItem("neh-offline-guest"); } catch { /* Guest preference storage can be unavailable. */ }
+            try { localStorage.removeItem("neh-offline-guest"); } catch { /* Storage may be unavailable. */ }
             setOfflineGuest(false);
+            void ensureLeaderboardProfile(nextUser).catch(() => undefined);
           }
           setUser(nextUser);
           setLoading(false);
