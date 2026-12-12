@@ -1,50 +1,30 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { browserLocalPersistence, indexedDBLocalPersistence, onAuthStateChanged, setPersistence, signOut, type User } from "firebase/auth";
-import { auth } from "@/lib/firebase";
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 
-type AuthContextValue = { user: User | null; loading: boolean; offlineGuest: boolean; enterOfflineGuest: () => void; logout: () => Promise<void> };
+export type LocalUser = { uid: string; displayName: string; email: string | null };
+type AuthContextValue = { user: LocalUser | null; loading: boolean; offlineGuest: boolean; enterOfflineGuest: (name?: string) => void; logout: () => Promise<void> };
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+function readUser(): LocalUser | null {
+  try {
+    const name = localStorage.getItem("neh-local-name");
+    return name ? { uid: "local-device", displayName: name, email: null } : null;
+  } catch { return null; }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [offlineGuest, setOfflineGuest] = useState(() => {
-    try { return localStorage.getItem("neh-offline-guest") === "true"; } catch { return false; }
-  });
-
-  useEffect(() => {
-    let unsubscribe: (() => void) | undefined;
-    let disposed = false;
-    void setPersistence(auth, indexedDBLocalPersistence)
-      .catch(() => setPersistence(auth, browserLocalPersistence))
-      .catch(() => undefined)
-      .finally(() => {
-        if (disposed) return;
-        unsubscribe = onAuthStateChanged(auth, (nextUser) => {
-          if (nextUser) {
-            try { localStorage.removeItem("neh-offline-guest"); } catch { /* Guest preference storage can be unavailable. */ }
-            setOfflineGuest(false);
-          }
-          setUser(nextUser);
-          setLoading(false);
-        });
-      });
-    return () => {
-      disposed = true;
-      unsubscribe?.();
-    };
-  }, []);
-
-  const enterOfflineGuest = useCallback(() => {
-    try { localStorage.setItem("neh-offline-guest", "true"); } catch { /* Current session can still enter guest mode. */ }
+  const [user, setUser] = useState<LocalUser | null>(() => readUser());
+  const [offlineGuest, setOfflineGuest] = useState(true);
+  const enterOfflineGuest = useCallback((name = "Öğrenci") => {
+    const safeName = name.trim() || "Öğrenci";
+    try { localStorage.setItem("neh-local-name", safeName); localStorage.setItem("neh-offline-guest", "true"); } catch { /* cihaz depolaması kapalı olabilir */ }
+    setUser({ uid: "local-device", displayName: safeName, email: null });
     setOfflineGuest(true);
   }, []);
   const logout = useCallback(async () => {
-    try { localStorage.removeItem("neh-offline-guest"); } catch { /* Sign-out should still proceed. */ }
-    setOfflineGuest(false);
-    await signOut(auth);
+    try { localStorage.removeItem("neh-local-name"); localStorage.removeItem("neh-offline-guest"); } catch { /* yerel çıkış yine tamamlanır */ }
+    setUser(null);
   }, []);
-  const value = useMemo(() => ({ user, loading, offlineGuest, enterOfflineGuest, logout }), [user, loading, offlineGuest, enterOfflineGuest, logout]);
+  const value = useMemo(() => ({ user, loading: false, offlineGuest, enterOfflineGuest, logout }), [user, offlineGuest, enterOfflineGuest, logout]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

@@ -137,6 +137,28 @@ const fallbackReply = (input: string, mode: Mode) => {
   return variants[signature % variants.length];
 };
 
+function childFriendlyReply(value: string) {
+  const superscript: Record<string, string> = { "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹", "+": "⁺", "-": "⁻" };
+  return value
+    .replace(/\$([^$]+)\$/g, "$1")
+    .replace(/\\times|\\cdot/g, " × ")
+    .replace(/\\div/g, " ÷ ")
+    .replace(/\\leq/g, " ≤ ")
+    .replace(/\\geq/g, " ≥ ")
+    .replace(/\\sqrt\{([^}]+)\}/g, "√$1")
+    .replace(/([A-Za-zÇĞİÖŞÜçğıöşü0-9]+)\^([0-9+-]+)/g, (_, base: string, power: string) => `${base}${[...power].map((character) => superscript[character] ?? character).join("")}`)
+    .replace(/\\/g, "")
+    .replace(/```[\s\S]*?```/g, "")
+    .replace(/[#*_`]/g, "")
+    .replace(/\s+/g, " ")
+    .replace(/\s+([,.!?;:])/g, "$1")
+    .trim()
+    .split(/(?<=[.!?])\s+/)
+    .map((sentence) => sentence.trim())
+    .filter(Boolean)
+    .join(" ");
+}
+
 function getTime() {
   return new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit" }).format(new Date());
 }
@@ -304,7 +326,7 @@ export default function Home() {
       const reply = isCorrect
         ? `Doğru! ${currentQuestion.explanation} Yeni soruya geçebilirsin.`
         : `Bu kez olmadı. Doğru cevap ${currentQuestion.answer}. ${currentQuestion.explanation}`;
-      const coachMessage: Message = { id: crypto.randomUUID(), role: "coach", text: reply, time: getTime() };
+      const coachMessage: Message = { id: crypto.randomUUID(), role: "coach", text: childFriendlyReply(reply), time: getTime() };
       setMessages((current) => [...current, coachMessage]);
       setQuestionCount((count) => count + 1);
       if (isCorrect) setCorrectCount((count) => count + 1);
@@ -349,7 +371,7 @@ export default function Home() {
       const coachMessage: Message = {
         id: crypto.randomUUID(),
         role: "coach",
-        text: imageUrl ? "İstediğin görsel çalışma kartı hazır! 🧩" : reply,
+        text: imageUrl ? "İstediğin görsel çalışma kartı hazır! 🧩" : childFriendlyReply(reply),
         time: getTime(),
         asset: sentMode === "gif" ? "gif" : sentMode === "video" ? "video" : sentMode === "image" ? "image" : undefined,
         imageUrl,
@@ -358,9 +380,9 @@ export default function Home() {
         audioUrl: sentMode === "video" ? "/audio/uslu-ifadeler-ders.mp3" : sentMode === "voice" ? "/audio/lgskoc-demo.wav" : undefined,
       };
       setMessages((current) => [...current, coachMessage]);
-      if (sentMode === "voice") window.setTimeout(() => speak(reply, coachMessage.id), 180);
+      if (sentMode === "voice") window.setTimeout(() => speak(childFriendlyReply(reply), coachMessage.id), 180);
     } catch {
-      const coachMessage: Message = { id: crypto.randomUUID(), role: "coach", text: fallbackReply(text, sentMode), time: getTime(), asset: sentMode === "gif" ? "gif" : sentMode === "video" ? "video" : sentMode === "image" ? "image" : undefined, gifId: sentMode === "gif" ? selectedGif : undefined, audioUrl: sentMode === "video" ? "/audio/uslu-ifadeler-ders.mp3" : sentMode === "voice" ? "/audio/lgskoc-demo.wav" : undefined, videoUrl: sentMode === "video" ? "/videos/uslu-ifadeler-ders.mp4" : undefined };
+      const coachMessage: Message = { id: crypto.randomUUID(), role: "coach", text: childFriendlyReply(fallbackReply(text, sentMode)), time: getTime(), asset: sentMode === "gif" ? "gif" : sentMode === "video" ? "video" : sentMode === "image" ? "image" : undefined, gifId: sentMode === "gif" ? selectedGif : undefined, audioUrl: sentMode === "video" ? "/audio/uslu-ifadeler-ders.mp3" : sentMode === "voice" ? "/audio/lgskoc-demo.wav" : undefined, videoUrl: sentMode === "video" ? "/videos/uslu-ifadeler-ders.mp4" : undefined };
       setMessages((current) => [...current, coachMessage]);
       toast.info("Koç bağlantısı yenilenirken yerel çalışma modu kullanılıyor.");
     } finally {
