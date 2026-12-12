@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-SDK="${ANDROID_SDK_ROOT:-/opt/android-sdk}"
-AAPT2="${AAPT2:-/usr/lib/android-sdk/build-tools/debian/aapt2}"
+SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/opt/android-sdk}}"
 BT="$SDK/build-tools/34.0.0"
+AAPT2="${AAPT2:-$BT/aapt2}"
 PLATFORM="$SDK/platforms/android-34/android.jar"
 OUT="$ROOT/dist/android"
 WORK="$OUT/work"

@@ -39,6 +39,10 @@ jobs:
         run: sdkmanager "platforms;android-34" "build-tools;34.0.0"
       - name: Build embedded APK
         run: packaging/android/build-apk.sh
+      - name: Ensure APK release exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release view v1.2.0 --repo "${{ github.repository }}" >/dev/null 2>&1 || gh release create v1.2.0 --repo "${{ github.repository }}" --title "Öğrenci Hayatı 1.2.0" --notes "Müfredat filtreli soru alanı, hızlı doğrulama ve sade Türkçe AI yanıtları."
       - name: Upload APK to final release
         env:
           GH_TOKEN: ${{ github.token }}
