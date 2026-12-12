@@ -35,7 +35,8 @@ import type { Question } from "../data/questionBank";
 import { OFFLINE_PACK_SIZE, getOfflineQuestion, hasOfflineQuestionPack, saveOfflineQuestionPack } from "../lib/offlineQuestions";
 import { containsOffensiveLanguage, moderationWarning } from "../lib/contentFilter";
 import { publicAsset } from "../lib/assets";
-import { generateLocalQuestion, getLocalAiState, localAiSupported, localChat, subscribeLocalAi } from "../lib/localAi";
+import { generateLocalQuestion, getLocalAiState, getLocalModelLabel, localAiSupported, localChat, subscribeLocalAi } from "../lib/localAi";
+import ModelPicker from "../components/ModelPicker";
 import { isWebDistribution } from "../lib/platform";
 import { useAuth } from "../contexts/AuthContext";
 import { addLeaderboardPoints, pointsForDifficulty } from "../lib/leaderboard";
@@ -71,7 +72,7 @@ const modes: Array<{ id: Mode; label: string; icon: typeof Send }> = [
 
 const bundledModel = Boolean(import.meta.env.VITE_BUNDLED_MODEL_URL);
 const localModelName = "Yapay Öğretmen 0.5";
-const localModelDownloadHint = bundledModel ? "paketli uygulamada Yapay Öğretmen 0.5 cihazla birlikte gelir" : "Yapay Öğretmen 0.5 modeli ilk kullanımda yaklaşık 343 MB indirir";
+const localModelDownloadHint = bundledModel ? "paketli uygulamada Yapay Öğretmen 0.5 cihazla birlikte gelir" : "yapay zeka için soldaki menüden Qwen3 veya başka bir model seçip indirebilirsin";
 
 const gifCatalog = [
   { id: "laugh", title: "Kahkaha", label: "HAHA TAM BENLİK", tone: "yellow", tags: "kahkaha gülmek komik", src: publicAsset("gifs/laughing-cat.gif") },
@@ -505,7 +506,8 @@ export default function Home() {
           <button className="mobile-close" onClick={() => setIsSidebarOpen(false)} aria-label="Menüyü kapat"><X size={18} /></button>
         </div>
         <div className="brand-subtitle">8. SINIF • LGS ÇALIŞMA ALANI <span>NEH</span></div>
-        <div className={`status-pill ${aiState.status === "ready" ? "ai-ready" : "ai-offline"}`} aria-live="polite"><span className="status-dot" /> {aiState.status === "ready" ? "YAPAY ÖĞRETMEN 0.5 · HAZIR" : aiState.status === "downloading" ? "YAPAY ÖĞRETMEN 0.5 · İNDİRİLİYOR" : aiState.status === "preparing" ? "YAPAY ÖĞRETMEN 0.5 · HAZIRLANIYOR" : localAiSupported() ? "YAPAY ÖĞRETMEN 0.5 · İSTEĞE BAĞLI" : "YAPAY ÖĞRETMEN 0.5 · WEBGPU GEREKLİ"}</div>
+        <div className={`status-pill ${aiState.status === "ready" ? "ai-ready" : "ai-offline"}`} aria-live="polite"><span className="status-dot" /> {`${getLocalModelLabel().toLocaleUpperCase("tr")} · ${aiState.status === "ready" ? "HAZIR" : aiState.status === "downloading" ? "İNDİRİLİYOR" : aiState.status === "preparing" ? "HAZIRLANIYOR" : aiState.status === "error" ? "YÜKLENEMEDİ" : !localAiSupported() ? "WEBGPU GEREKLİ" : aiState.modelId ? "İLK KULLANIMDA AÇILIR" : "İSTEĞE BAĞLI"}`}</div>
+        <ModelPicker context="Yapay koç" />
         {(aiState.status === "downloading" || aiState.status === "preparing") && <div className="model-progress" aria-live="polite"><div className="model-progress-copy"><strong>{aiState.status === "downloading" ? "Model indiriliyor" : "İndirme tamamlandı · model hazırlanıyor"}</strong>{downloadedModelProgress !== undefined && <span>%{downloadedModelProgress}</span>}</div>{downloadedModelProgress !== undefined && <div className="model-progress-track"><span style={{ width: `${downloadedModelProgress}%` }} /></div>}<small>{aiState.status === "downloading" ? `${formatBytes(aiState.downloadedBytes)} / ${formatBytes(aiState.totalBytes)}${formatSpeed(aiState.speedBytesPerSecond) ? ` · ${formatSpeed(aiState.speedBytesPerSecond)}` : " · hız ölçülüyor"}${aiState.etaSeconds ? ` · yaklaşık ${formatEta(aiState.etaSeconds)} kaldı` : ""} · kesilirse sonraki denemede sürer` : "Cihaz ve tarayıcı model belleğini hazırlıyor; bu aşama indirme yüzdesi değildir."}</small></div>}
         <button className={`offline-toggle ${offlineMode ? "is-offline" : ""}`} type="button" aria-pressed={offlineMode} onClick={() => { const next = !offlineMode; setOfflineMode(next); localStorage.setItem("neh-offline-mode", String(next)); toast.success(next ? "Çevrimdışı çalışma açık; sorular yerel havuzdan seçilecek." : "Çevrimdışı çalışma kapalı."); }}>{offlineMode ? "ÇEVRİMDIŞI MOD AÇIK" : "ÇEVRİMDIŞI MOD KAPALI"}</button>
 
