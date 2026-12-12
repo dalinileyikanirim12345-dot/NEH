@@ -45,17 +45,17 @@
 :root {
   --primary: #ff314a;
   --primary-foreground: #05080b;
-  --background: #05080b;
+  --background: #020406;
   --foreground: #edf3f8;
-  --card: #0a1015;
+  --card: #070b0f;
   --card-foreground: #edf3f8;
-  --popover: #0a1015;
+  --popover: #070b0f;
   --popover-foreground: #edf3f8;
-  --secondary: #0f171e;
+  --secondary: #0a1015;
   --secondary-foreground: #b9c5cf;
-  --muted: #111a22;
+  --muted: #0c1319;
   --muted-foreground: #74818e;
-  --accent: #13212b;
+  --accent: #0e1820;
   --accent-foreground: #edf3f8;
   --destructive: #ff314a;
   --destructive-foreground: #fff5f6;
@@ -67,7 +67,7 @@
   --chart-3: #8cf254;
   --chart-4: #ffd166;
   --chart-5: #9c6cff;
-  --sidebar: #070b10;
+  --sidebar: #04070a;
   --sidebar-foreground: #edf3f8;
   --sidebar-primary: #ff314a;
   --sidebar-primary-foreground: #05080b;
@@ -91,8 +91,8 @@ button, textarea { font: inherit; }
 button { border: 0; }
 button:not(:disabled) { cursor: pointer; }
 
-.app-shell { min-height: 100vh; display: flex; background: radial-gradient(circle at 80% 4%, rgba(23, 217, 255, 0.045), transparent 25rem), #05080b; }
-.sidebar { width: 250px; min-width: 250px; background: linear-gradient(180deg, #080d12 0%, #06090d 100%); border-right: 1px solid rgba(152, 178, 198, 0.12); padding: 28px 17px 18px; display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; z-index: 20; }
+.app-shell { min-height: 100vh; display: flex; background: radial-gradient(circle at 80% 4%, rgba(23, 217, 255, 0.025), transparent 25rem), #020406; }
+.sidebar { width: 250px; min-width: 250px; background: linear-gradient(180deg, #05080b 0%, #020406 100%); border-right: 1px solid rgba(152, 178, 198, 0.12); padding: 28px 17px 18px; display: flex; flex-direction: column; position: sticky; top: 0; height: 100vh; z-index: 20; }
 .brand-row { display: flex; align-items: center; padding: 0 8px; gap: 9px; }
 .neh-logo { display: block; width: 205px; max-width: 100%; height: auto; border-radius: 6px; }
 .brand-mark { width: 37px; height: 37px; display: grid; place-items: center; position: relative; border: 1px solid var(--red); border-radius: 10px; background: rgba(255, 49, 74, .08); box-shadow: 0 0 19px rgba(255,49,74,.13); color: var(--red); font: 700 9px/1 var(--font-mono); letter-spacing: -.8px; }
