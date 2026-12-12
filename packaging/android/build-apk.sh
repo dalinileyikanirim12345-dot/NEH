@@ -1,26 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/opt/android-sdk}}"
+SDK="${ANDROID_SDK_ROOT:-/opt/android-sdk}"
+AAPT2="${AAPT2:-/usr/lib/android-sdk/build-tools/debian/aapt2}"
 BT="$SDK/build-tools/34.0.0"
-AAPT2="${AAPT2:-$BT/aapt2}"
 PLATFORM="$SDK/platforms/android-34/android.jar"
 OUT="$ROOT/dist/android"
 WORK="$OUT/work"
 rm -rf "$WORK" "$OUT/ogrenci-hayati-debug.apk" "$OUT/ogrenci-hayati-unsigned.apk" "$ROOT/ogrenci-hayati-debug.apk"
 mkdir -p "$WORK/classes" "$WORK/dex" "$WORK/res" "$WORK/assets" "$OUT"
-if [ ! -f "$ROOT/dist/public/index.html" ]; then
-  echo "Önce VITE_BASE_PATH=./ pnpm build:static çalıştırılmalı." >&2
-  exit 1
-fi
-MODEL="$ROOT/dist/public/models/Qwen3_1.7B.litertlm"
-MODEL_SHA256="e40599625f3e446d6522674586a40566d6a3a117af608f6e9ea46ac86d326461"
-if [ ! -f "$MODEL" ] || [ "$(stat -c %s "$MODEL")" -ne 1754890240 ]; then
-  echo "Qwen3-1.7B INT8 (1.75 GB) model dosyası yok veya eksik: $MODEL" >&2
-  exit 1
-fi
-echo "$MODEL_SHA256  $MODEL" | sha256sum --check --status || { echo "Android model SHA-256 doğrulaması başarısız." >&2; exit 1; }
-cp -R "$ROOT/dist/public/." "$WORK/assets/"
+cp "$ROOT/ogrenci-hayati-lgs.html" "$WORK/assets/index.html"
 "$AAPT2" compile --dir "$ROOT/packaging/android/res" -o "$WORK/res.zip"
 "$AAPT2" link --auto-add-overlay --min-sdk-version 23 --target-sdk-version 34 --version-code 2 --version-name 1.1.0 \
   -I "$PLATFORM" --manifest "$ROOT/packaging/android/AndroidManifest.xml" \
@@ -28,7 +17,7 @@ cp -R "$ROOT/dist/public/." "$WORK/assets/"
 javac -source 8 -target 8 -classpath "$PLATFORM" -d "$WORK/classes" "$ROOT/packaging/android/src/com/neh/ogrencihayati/MainActivity.java"
 "$BT/d8" --min-api 23 --output "$WORK/dex" "$WORK/classes/com/neh/ogrencihayati/MainActivity.class"
 cp "$WORK/dex/classes.dex" "$WORK/classes.dex"
-(cd "$WORK" && zip -q -0 -r "$OUT/ogrenci-hayati-unsigned.apk" assets classes.dex)
+(cd "$WORK" && zip -q -r "$OUT/ogrenci-hayati-unsigned.apk" assets classes.dex)
 KEY="$OUT/debug.keystore"
 if [ ! -f "$KEY" ]; then keytool -genkeypair -keystore "$KEY" -storepass android -alias androiddebugkey -keypass android -dname 'CN=Android Debug,O=Android,C=US' -keyalg RSA -keysize 2048 -validity 10000 >/dev/null 2>&1; fi
 "$BT/apksigner" sign --ks "$KEY" --ks-pass pass:android --ks-key-alias androiddebugkey --key-pass pass:android \
