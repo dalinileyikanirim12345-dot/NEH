@@ -37,6 +37,9 @@ import MegaLearningHub from "../components/MegaLearningHub";
 import PageAI from "../components/PageAI";
 import ErrorResearchPanel from "../components/ErrorResearchPanel";
 import Final20Panel from "../components/Final20Panel";
+import CommunityPromotion from "../components/CommunityPromotion";
+import { useAuth } from "../contexts/AuthContext";
+import { addLeaderboardPoints, pointsForDifficulty } from "../lib/leaderboard";
 
  type Mode = "text" | "voice" | "image" | "gif" | "video" | "solve";
  type Message = {
@@ -212,6 +215,7 @@ function Avatar({ small = false }: { small?: boolean }) {
 }
 
 export default function Home() {
+  const { user } = useAuth();
   const [messages, setMessages] = useState<Message[]>(initialMessages);
   const [draft, setDraft] = useState("");
   const [mode, setMode] = useState<Mode>("text");
@@ -329,7 +333,17 @@ export default function Home() {
       const coachMessage: Message = { id: crypto.randomUUID(), role: "coach", text: childFriendlyReply(reply), time: getTime() };
       setMessages((current) => [...current, coachMessage]);
       setQuestionCount((count) => count + 1);
-      if (isCorrect) setCorrectCount((count) => count + 1);
+      if (isCorrect) {
+        setCorrectCount((count) => count + 1);
+        if (user) {
+          const points = pointsForDifficulty(currentQuestion.difficulty);
+          void addLeaderboardPoints(user, points).then(() => {
+            toast.success(`Doğru cevap! Firebase puanına +${points} eklendi.`);
+          }).catch(() => {
+            toast.error("Doğru cevap kaydedilemedi. Firebase bağlantısını kontrol et.");
+          });
+        }
+      }
       pickQuestion();
       return;
     }
@@ -549,6 +563,7 @@ export default function Home() {
 
               <div className="quick-section"><div className="quick-section-head"><div><div className="section-kicker"><span /> HIZLI GÖREVLER</div><h2>Bir sonraki adımı seç</h2></div><span className="quick-caption">tek tıkla hazır komut</span></div><div className="quick-grid">{quickActions.map(({ label, prompt, icon: Icon }) => <button key={label} className="quick-card" onClick={() => handleQuickAction(prompt)}><div className="quick-icon"><Icon size={17} /></div><span>{label}</span><ArrowUpRight size={15} /></button>)}</div></div>
         </section>
+        <CommunityPromotion />
         <footer className="footer-note"><span>öğrenci hayatı, yanında. <span className="neon-green">Birlikte daha net.</span></span><span>NEH <span className="footer-separator">/</span> 8. sınıf LGS çalışma alanı</span></footer>
       </main>
       {activeNav === "Çalışma araçları" && <StudyTools onClose={() => setActiveNav("Koç ekranı")} />}

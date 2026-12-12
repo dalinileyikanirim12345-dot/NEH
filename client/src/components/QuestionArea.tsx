@@ -3,7 +3,7 @@ import { ArrowRight, BookOpen, Check, Download, Loader2, Sparkles } from "lucide
 import { questionBank, type Question } from "../data/questionBank";
 import { OFFLINE_PACK_SIZE, getOfflineQuestion, hasOfflineQuestionPack, saveOfflineQuestionPack } from "../lib/offlineQuestions";
 import { canRequestOnlineQuestions, fetchOnlineQuestion } from "../lib/onlineQuestions";
-import { explainLocalQuestion, generateLocalQuestion, getLocalAiState, subscribeLocalAi } from "../lib/localAi";
+import { explainLocalQuestion, generateLocalQuestion, getLocalAiState, localAiSupported, subscribeLocalAi } from "../lib/localAi";
 
 type Props = { offlineMode: boolean; onQuestionAnswered?: (question: Question, correct: boolean) => void };
 type QuestionSource = "online" | "local" | "bank";
@@ -95,6 +95,16 @@ export default function QuestionArea({ offlineMode, onQuestionAnswered }: Props)
       } catch (cause) {
         liveError = cause instanceof Error ? cause.message : "Canlı soru servisine ulaşılamadı.";
       }
+    }
+
+    if (!offlineMode && !canRequestRemote && !localAiSupported()) {
+      const bankQuestion = getOfflineQuestion(subject, topic, difficulty, lastQuestionId.current);
+      remember(bankQuestion);
+      setQuestion(bankQuestion);
+      setSource("bank");
+      setError("Bu tarayıcıda cihaz AI'si kullanılamıyor; soru hazır soru bankasından getirildi.");
+      setLoading(false);
+      return;
     }
 
     if (!offlineMode) {
